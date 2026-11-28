@@ -32,7 +32,7 @@ export async function handleSetUpdateChannel(
         })
         .run();
     logger.info(
-        `Trigger update channel set to ${channel.name} (${channel.id})`,
+        `[Triggers] Trigger update channel set to ${channel.name} (${channel.id})`,
     );
 
     return interaction.reply(

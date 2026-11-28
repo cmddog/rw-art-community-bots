@@ -81,7 +81,7 @@ async function setGiveawayChannel(interaction: ChatInputCommandInteraction) {
         })
         .run();
 
-    logger.info(`Giveaway channel set to ${channel.id}`);
+    logger.info(`[Giveaways] Giveaway channel set to ${channel.id}`);
 
     return interaction.reply(
         containerDisplay({
@@ -108,7 +108,7 @@ async function toggleGiveawayRole(interaction: ChatInputCommandInteraction) {
     });
 
     logger.info(
-        `Giveaway ping role ${role.name} (${role.id}) ${added ? 'added' : 'removed'}`,
+        `[Giveaways] Giveaway ping role ${role.name} (${role.id}) ${added ? 'added' : 'removed'}`,
     );
 
     return interaction.reply(

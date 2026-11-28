@@ -25,9 +25,27 @@ const intentMap: Record<string, GatewayIntentBits> = {
     GuildMembers: GatewayIntentBits.GuildMembers,
 };
 
-const intents = instanceConfig?.intents
-    ? instanceConfig.intents.map((i: string) => intentMap[i])
-    : [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers];
+const intentNames: string[] = instanceConfig?.intents ?? [
+    'Guilds',
+    'GuildMembers',
+];
+const unknownIntents = intentNames.filter(
+    (name) => !Object.hasOwn(intentMap, name),
+);
+
+if (unknownIntents.length > 0) {
+    logger.warn(
+        `Ignoring unknown intent${unknownIntents.length > 1 ? 's' : ''} in ${instanceName ? `instance ${instanceName}` : 'the default config'}: ${unknownIntents.join(', ')}. Valid intents: ${Object.keys(intentMap).join(', ')}`,
+    );
+}
+
+const intents = intentNames
+    .filter((name) => Object.hasOwn(intentMap, name))
+    .map((name) => intentMap[name]!);
+
+logger.info(
+    `Starting ${instanceName ? `bot instance ${instanceName}` : 'default bot instance'} with these intents: ${intentNames.join(', ')}`,
+);
 
 const client = new Client({ intents });
 
@@ -35,6 +53,7 @@ client.commands = new Collection();
 const foldersPath = path.join(__dirname, 'commands');
 const commandFolders = fs.readdirSync(foldersPath);
 
+logger.info('Loading commands...');
 for (const folder of commandFolders) {
     const commandsPath = path.join(foldersPath, folder);
     const commandFiles = fs
@@ -50,21 +69,29 @@ for (const folder of commandFolders) {
                 instanceConfig.commands.includes('*') ||
                 instanceConfig.commands.includes(command.data.name)
             ) {
+                logger.info(
+                    `Pushing command at '${filePath
+                        .split(/[\/\\]/)
+                        .slice(-2)
+                        .join('/')}'`,
+                );
                 client.commands.set(command.data.name, command);
             }
         } else {
             logger.warn(
-                `[WARNING] The command at ${filePath} is missing a required "data" or "execute" property.`,
+                `The command at ${filePath} is missing a required "data" or "execute" property.`,
             );
         }
     }
 }
+logger.info('Loaded commands');
 
 const eventsPath = path.join(__dirname, 'events');
 const eventFiles = fs
     .readdirSync(eventsPath)
     .filter((file) => file.endsWith('.ts'));
 
+logger.info('Loading event handlers...');
 for (const file of eventFiles) {
     const filePath = path.join(eventsPath, file);
     const event = await import(pathToFileURL(filePath).href);
@@ -81,8 +108,11 @@ for (const file of eventFiles) {
     } else {
         client.on(event.name, (...args) => event.execute(...args));
     }
+    logger.info(`Loaded event ${event.name}`);
 }
+logger.info('Loaded event handlers');
 
+logger.info('Logging into client');
 await client.login(process.env.DISCORD_TOKEN);
 
 const statusKv = db.query.keyValue

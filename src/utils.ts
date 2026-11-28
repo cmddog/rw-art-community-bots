@@ -9,7 +9,10 @@ import { keyValue, pseudonyms } from './db/schema.js';
 import {
     ActionRowBuilder,
     ButtonBuilder,
+    type ButtonInteraction,
+    ButtonStyle,
     type ChatInputCommandInteraction,
+    ComponentType,
     ContainerBuilder,
     Guild,
     type GuildTextBasedChannel,
@@ -189,3 +192,71 @@ export function deferReply(interaction: RepliableInteraction) {
 export function daysToMillis(days: number) {
     return 1000 * 60 * 60 * 24 * days;
 }
+
+/**
+ * Returned interaction must be responded to within 3 seconds
+ */
+export async function showConfirmContainer(
+    interaction: RepliableInteraction,
+    content: string,
+    ephemeral: boolean = true,
+): Promise<ButtonInteraction | undefined> {
+    const messageContent = (
+        confirmed: boolean = false,
+    ): PartialMessageOptions => {
+        return {
+            components: [
+                new ContainerBuilder()
+                    .addTextDisplayComponents(buildTextDisplay(content))
+                    .addActionRowComponents(
+                        new ActionRowBuilder<ButtonBuilder>().setComponents(
+                            new ButtonBuilder()
+                                .setLabel('Cancel')
+                                .setCustomId('cancel')
+                                .setStyle(ButtonStyle.Secondary)
+                                .setDisabled(confirmed),
+                            new ButtonBuilder()
+                                .setLabel(confirmed ? 'Confirmed' : 'Confirm')
+                                .setCustomId('confirm')
+                                .setStyle(ButtonStyle.Danger)
+                                .setDisabled(confirmed),
+                        ),
+                    ),
+            ],
+            flags:
+                MessageFlags.IsComponentsV2 |
+                (ephemeral ? MessageFlags.Ephemeral : 0),
+        };
+    };
+
+    const response = await interaction.reply(messageContent());
+    const message = await response.fetch();
+
+    try {
+        const i = await message.awaitMessageComponent({
+            time: 60_000,
+            componentType: ComponentType.Button,
+            filter: (i) => i.user.id === interaction.user.id,
+        });
+
+        if (i.customId === 'confirm') {
+            await interaction.editReply(messageContent(true));
+            return i;
+        }
+
+        await i.update(containerDisplay({ text: 'Cancelled' }));
+        return undefined;
+    } catch {
+        fireAndForget(
+            interaction.editReply(
+                containerDisplay({ text: 'Interaction timed out' }),
+            ),
+        );
+        return undefined;
+    }
+}
+
+export const round = (n: number, dp: number) => {
+    const h = +'1'.padEnd(dp + 1, '0');
+    return Math.round(n * h) / h;
+};

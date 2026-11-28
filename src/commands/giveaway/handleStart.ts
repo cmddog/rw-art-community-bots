@@ -7,6 +7,7 @@ import {
     LabelBuilder,
     MessageFlags,
     ModalBuilder,
+    PermissionFlagsBits,
     type RepliableInteraction,
     type Role,
     SectionBuilder,
@@ -24,8 +25,12 @@ import {
     fireAndForget,
     reply,
 } from '../../utils.js';
-import { giveawayContainer } from '../../giveaways.utils.js';
+import {
+    giveawayContainer,
+    showModConfirmButtons,
+} from '../../giveaways.utils.js';
 import { logger } from '../../logger.js';
+import { scheduleGiveawayAction } from '../../giveawayActionHandler.js';
 
 export async function handleStart(
     interaction: ChatInputCommandInteraction | ButtonInteraction,
@@ -40,7 +45,72 @@ export async function handleStart(
         uuid = interaction.options.getString('id', true);
     }
 
+    const giveaway = db.query.giveaways
+        .findFirst({
+            where: eq(giveaways.uuid, uuid),
+        })
+        .sync();
+
+    if (!giveaway) {
+        return reply(
+            interaction,
+            containerDisplay({
+                text: 'The giveaway with that UUID no longer exists',
+                color: 'error',
+            }),
+        );
+    }
+
+    if (giveaway.startTime) {
+        return reply(
+            interaction,
+            containerDisplay({
+                text: 'That giveaway has already started',
+                color: 'error',
+            }),
+        );
+    }
+
+    const kv = db.query.keyValue
+        .findFirst({
+            where: eq(keyValue.key, 'giveawayChannelId'),
+        })
+        .sync();
+
+    if (!kv) {
+        return reply(
+            interaction,
+            containerDisplay({
+                text: 'There is no giveaway channel set. Go bother a Moderator about it',
+                color: 'error',
+            }),
+        );
+    }
+
     let activeInteraction: RepliableInteraction = interaction;
+
+    if (giveaway.creatorId !== interaction.user.id) {
+        if (
+            !interaction.memberPermissions?.has(
+                PermissionFlagsBits.ManageMessages,
+            )
+        ) {
+            return reply(
+                interaction,
+                containerDisplay({
+                    text: "You can't start another user's giveaway",
+                    color: 'error',
+                }),
+            );
+        } else {
+            const confirmReply = await showModConfirmButtons(
+                interaction,
+                'start',
+            );
+            if (!confirmReply) return;
+            activeInteraction = confirmReply;
+        }
+    }
 
     // Make the user choose a ping role when there's multiple, automatically ping when there's only one, don't ping when there's none
     const roleIds = db.query.giveawayPingRoles
@@ -50,7 +120,11 @@ export async function handleStart(
 
     const roles = (
         await Promise.all(
-            roleIds.map((id) => activeInteraction.guild?.roles.cache.get(id)),
+            roleIds.map(
+                (id) =>
+                    activeInteraction.guild?.roles.cache.get(id) ??
+                    activeInteraction.guild?.roles.fetch(id).catch(() => null),
+            ),
         )
     )
         .map((role, i) => {
@@ -107,50 +181,11 @@ export async function handleStart(
         pingRole = roles[0]!;
     }
 
-    const giveaway = db.query.giveaways
-        .findFirst({
-            where: eq(giveaways.uuid, uuid),
-        })
-        .sync();
-
-    if (!giveaway) {
-        return reply(
-            activeInteraction,
-            containerDisplay({
-                text: 'The giveaway with that UUID no longer exists',
-                color: 'error',
-            }),
-        );
-    }
-
-    if (giveaway.startTime) {
-        return reply(
-            activeInteraction,
-            containerDisplay({
-                text: 'That giveaway has already started',
-                color: 'error',
-            }),
-        );
-    }
-
-    const kv = db.query.keyValue
-        .findFirst({
-            where: eq(keyValue.key, 'giveawayChannelId'),
-        })
-        .sync();
-
-    if (!kv) {
-        return reply(
-            activeInteraction,
-            containerDisplay({
-                text: 'There is no giveaway channel set. Go bother a Moderator about it',
-                color: 'error',
-            }),
-        );
-    }
-
     const channel =
-        activeInteraction.guild?.channels.cache.get(kv.value) ?? null;
+        activeInteraction.guild?.channels.cache.get(kv.value) ??
+        (await activeInteraction.guild?.channels
+            .fetch(kv.value)
+            .catch(() => null));
 
     if (!channel || !channel.isSendable()) {
         return reply(
@@ -187,7 +222,7 @@ export async function handleStart(
     });
 
     logger.info(
-        `Giveaway announcement sent for ${giveaway.title} (${giveaway.uuid})`,
+        `[Giveaways] Giveaway announcement sent for ${giveaway.title} (${giveaway.uuid})`,
     );
 
     db.update(giveaways)
@@ -201,7 +236,11 @@ export async function handleStart(
         .where(eq(giveaways.uuid, giveaway.uuid))
         .run();
 
-    logger.info(`Database status updated for ${giveaway.title}`);
+    logger.info(
+        `[Giveaways] Database status for '${giveaway.title}' updated to 'active'`,
+    );
+
+    scheduleGiveawayAction(giveaway.uuid, endTime);
 
     return activeInteraction.editReply({
         components: [

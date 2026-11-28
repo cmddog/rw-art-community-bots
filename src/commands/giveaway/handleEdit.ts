@@ -26,6 +26,7 @@ import {
     showModConfirmButtons,
 } from '../../giveaways.utils.js';
 import { logger } from '../../logger.js';
+import { scheduleGiveawayAction } from '../../giveawayActionHandler.js';
 
 export async function handleEdit(
     interaction: ChatInputCommandInteraction,
@@ -60,14 +61,27 @@ export async function handleEdit(
         PermissionFlagsBits.ManageMessages,
     );
 
-    if (giveaway.status !== 'pending' && !isMod) {
-        return reply(
-            interaction,
-            containerDisplay({
-                text: "Can't edit a giveaway that's already started. If you need to do so anyway, please ask a Moderator",
-                color: 'error',
-            }),
-        );
+    if (giveaway.status !== 'pending') {
+        if (!isMod) {
+            return reply(
+                interaction,
+                containerDisplay({
+                    text: "You can't edit a giveaway that's already started. If you need to do so anyway, please ask a Moderator",
+                    color: 'error',
+                }),
+            );
+        } else if (
+            giveaway.status !== 'active' &&
+            (input.duration || input.numberOfWinners)
+        ) {
+            return reply(
+                interaction,
+                containerDisplay({
+                    text: "You can't edit the duration or number of winners of an ended giveaway",
+                    color: 'error',
+                }),
+            );
+        }
     }
 
     let activeInteraction: RepliableInteraction = interaction;
@@ -153,7 +167,7 @@ export async function handleEdit(
 
     if (!updatedGiveaway) {
         logger.warn(
-            `Updated giveaway ${uuid}, but failed to fetch it afterwards`,
+            `[Giveaways] Updated giveaway ${uuid}, but failed to fetch it afterwards`,
         );
         return reply(
             activeInteraction,
@@ -165,7 +179,7 @@ export async function handleEdit(
     }
 
     logger.info(
-        `Fields {${Object.keys(updates)}} updated in giveaway '${updatedGiveaway.title}' (${uuid})${interaction.user.id !== giveaway.creatorId ? ` by ${interaction.user.username} (${interaction.user.id})` : ''}`,
+        `[Giveaways] Fields {${Object.keys(updates)}} updated in giveaway '${updatedGiveaway.title}' (${uuid})${interaction.user.id !== giveaway.creatorId ? ` by ${interaction.user.username} (${interaction.user.id})` : ''}`,
     );
 
     const imageUrls = updatedGiveaway.imageUrls
@@ -173,6 +187,12 @@ export async function handleEdit(
         : null;
 
     if (updatedGiveaway.status !== 'pending') {
+        if (input.duration)
+            scheduleGiveawayAction(
+                updatedGiveaway.uuid,
+                updatedGiveaway.endTime!,
+            );
+
         const kv = db.query.keyValue
             .findFirst({ where: eq(keyValue.key, 'giveawayChannelId') })
             .sync();
@@ -190,9 +210,9 @@ export async function handleEdit(
         await activeInteraction.deferReply();
         let message;
         try {
-            const channel = await activeInteraction.guild?.channels.fetch(
-                kv.value,
-            );
+            const channel = await interaction.guild?.channels
+                .fetch(kv.value)
+                .catch(() => null);
 
             if (!channel || !channel.isTextBased()) {
                 return activeInteraction.editReply(
@@ -233,7 +253,10 @@ export async function handleEdit(
                 flags: MessageFlags.IsComponentsV2,
             });
         } catch (error) {
-            logger.error('Failed to update giveaway announcement: ', error);
+            logger.error(
+                '[Giveaways] Failed to update giveaway announcement: ',
+                error,
+            );
 
             return activeInteraction.editReply(
                 containerDisplay({
@@ -278,5 +301,6 @@ export async function handleEdit(
             }),
         ],
         flags: MessageFlags.IsComponentsV2,
+        allowedMentions: { parse: [] },
     });
 }

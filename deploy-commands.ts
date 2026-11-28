@@ -4,6 +4,7 @@ import { isCommand } from './src/utils.js';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
 import * as fs from 'node:fs';
+import { logger } from './src/logger.js';
 
 const token = process.env.DISCORD_TOKEN;
 const clientId = process.env.APP_ID;
@@ -13,6 +14,8 @@ if (!token || !clientId || !guildId) {
     console.error('Required environment variables not defined.');
     process.exit(1);
 }
+
+logger.info(`Deploying commands for ${clientId}`);
 
 const commands = [];
 const __filename = fileURLToPath(import.meta.url);
@@ -30,6 +33,12 @@ const instanceConfig = instanceName
       )
     : null;
 
+logger.info(
+    instanceName
+        ? `Loaded instance ${instanceName}`
+        : `No instance file found, loading all commands`,
+);
+
 for (const folder of commandFolders) {
     const commandsPath = path.join(foldersPath, folder);
     const commandFiles = fs
@@ -46,11 +55,17 @@ for (const folder of commandFolders) {
                 instanceConfig.commands.includes('*') ||
                 instanceConfig.commands.includes(command.data.name)
             ) {
+                logger.info(
+                    `Pushing command at '${filePath
+                        .split(/[\/\\]/)
+                        .slice(-2)
+                        .join('/')}'`,
+                );
                 commands.push(command.data.toJSON());
             }
         } else {
-            console.log(
-                `[WARNING] The command at ${filePath} is missing a required "data" or "execute" property.`,
+            logger.warn(
+                `The command at ${filePath} is missing a required "data" or "execute" property.`,
             );
         }
     }
@@ -60,7 +75,7 @@ const rest = new REST().setToken(token);
 
 (async () => {
     try {
-        console.log(
+        logger.info(
             `Started refreshing ${commands.length} application (/) commands.`,
         );
 
@@ -69,10 +84,14 @@ const rest = new REST().setToken(token);
             { body: commands },
         )) as RESTPutAPIApplicationGuildCommandsResult;
 
-        console.log(
+        logger.info(
             `Successfully reloaded ${data.length} application (/) commands for ${clientId}.`,
         );
     } catch (error) {
-        console.log(error);
+        logger.error(
+            `There was an error while refreshing application commands: `,
+            error,
+        );
+        process.exitCode = 1;
     }
 })();

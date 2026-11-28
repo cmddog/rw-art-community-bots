@@ -64,7 +64,7 @@ export async function handleUnsubscribe(
             .run();
 
         logger.info(
-            `The trigger '${trigger.name}' lost its last subscriber and was deleted`,
+            `[Triggers] The trigger '${trigger.name}' lost its last subscriber and was deleted`,
         );
 
         fireAndForget(

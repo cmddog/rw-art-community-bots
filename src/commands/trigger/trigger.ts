@@ -115,7 +115,7 @@ export async function insertTrigger(
         .values({ triggerName: name, userId: interaction.user.id })
         .run();
     logger.info(
-        `User ${interaction.user.id} inserted a new trigger: '${name}'`,
+        `[Triggers] User ${interaction.user.id} inserted a new trigger: '${name}'`,
     );
 
     const pseudonym = await getOrCreatePseudonym(interaction.user.id);

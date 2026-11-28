@@ -1,15 +1,9 @@
-import type {
-    GiveawayInput,
-    GiveawayMessageData,
-    PartialMessageOptions,
-} from './types.js';
+import type { GiveawayInput, GiveawayMessageData } from './types.js';
 import {
     ActionRowBuilder,
     ButtonBuilder,
     type ButtonInteraction,
     ButtonStyle,
-    type ChatInputCommandInteraction,
-    ComponentType,
     ContainerBuilder,
     FileUploadBuilder,
     LabelBuilder,
@@ -29,7 +23,7 @@ import {
     ACCENT_COLORS,
     buildTextDisplay,
     containerDisplay,
-    fireAndForget,
+    showConfirmContainer,
 } from './utils.js';
 import { db } from './db/client.js';
 import { giveawayParticipants } from './db/schema.js';
@@ -263,70 +257,14 @@ export async function handleGiveawayModal(
 }
 
 export async function showModConfirmButtons(
-    interaction: ChatInputCommandInteraction,
+    interaction: RepliableInteraction,
     action: string,
 ): Promise<ButtonInteraction | undefined> {
-    const messageContent = (
-        confirmed: boolean = false,
-    ): PartialMessageOptions => {
-        return {
-            components: [
-                new ContainerBuilder()
-                    .addTextDisplayComponents(
-                        buildTextDisplay(
-                            `## This giveaway isn't yours\nAre you sure you want to ${action} it? Click Confirm to continue`,
-                        ),
-                    )
-                    .addActionRowComponents(
-                        new ActionRowBuilder<ButtonBuilder>().setComponents(
-                            new ButtonBuilder()
-                                .setLabel('Cancel')
-                                .setCustomId('cancel')
-                                .setStyle(ButtonStyle.Secondary)
-                                .setDisabled(confirmed),
-                            new ButtonBuilder()
-                                .setLabel(confirmed ? 'Confirmed' : 'Confirm')
-                                .setCustomId('confirm')
-                                .setStyle(ButtonStyle.Danger)
-                                .setDisabled(confirmed),
-                        ),
-                    ),
-            ],
-            flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
-        };
-    };
-
-    const message = await interaction.reply(messageContent());
-
-    return new Promise((resolve) => {
-        const collector = message.createMessageComponentCollector({
-            time: 60_000,
-            componentType: ComponentType.Button,
-        });
-
-        collector.on('collect', async (i) => {
-            if (i.customId === 'confirm') {
-                await interaction.editReply(messageContent(true));
-                collector.stop('confirmed');
-                resolve(i);
-            } else {
-                await i.update(containerDisplay({ text: 'Cancelled' }));
-                collector.stop('cancelled');
-                resolve(undefined);
-            }
-        });
-
-        collector.on('end', (_, reason) => {
-            if (reason !== 'confirmed' && reason !== 'cancelled') {
-                fireAndForget(
-                    interaction.editReply(
-                        containerDisplay({ text: 'Interaction timed out' }),
-                    ),
-                );
-                resolve(undefined);
-            }
-        });
-    });
+    return showConfirmContainer(
+        interaction,
+        `### This giveaway belongs to someone else, are you sure you want to ${action} it?`,
+        false,
+    );
 }
 
 export function fetchEntries(uuid: string) {
