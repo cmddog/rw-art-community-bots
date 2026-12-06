@@ -146,7 +146,14 @@ export const data = new SlashCommandBuilder()
     .addSubcommand((s) =>
         s
             .setName('list')
-            .setDescription('List all currently running giveaways'),
+            .setDescription('List all currently running giveaways')
+            .addBooleanOption((o) =>
+                o
+                    .setName('mine')
+                    .setDescription(
+                        'Whether it should only list your giveaways (will also list unstarted)',
+                    ),
+            ),
     );
 
 const handlers: Record<

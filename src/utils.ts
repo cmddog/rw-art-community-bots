@@ -15,6 +15,7 @@ import {
     ComponentType,
     ContainerBuilder,
     Guild,
+    type GuildBasedChannel,
     type GuildTextBasedChannel,
     type InteractionReplyOptions,
     MessageFlags,
@@ -260,3 +261,10 @@ export const round = (n: number, dp: number) => {
     const h = +'1'.padEnd(dp + 1, '0');
     return Math.round(n * h) / h;
 };
+
+export const getChannelOrNull = async (
+    guild: Guild | null,
+    id: string,
+): Promise<GuildBasedChannel | undefined | null> =>
+    guild?.channels.cache.get(id) ??
+    (await guild?.channels.fetch(id).catch(() => null));

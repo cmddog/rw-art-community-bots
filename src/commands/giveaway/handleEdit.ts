@@ -17,10 +17,11 @@ import {
     buildTextDisplay,
     containerDisplay,
     daysToMillis,
+    getChannelOrNull,
     reply,
 } from '../../utils.js';
 import {
-    fetchEntries,
+    getEntries,
     giveawayContainer,
     handleGiveawayModal,
     showModConfirmButtons,
@@ -213,9 +214,7 @@ export async function handleEdit(
         await activeInteraction.deferReply();
         let message;
         try {
-            const channel = await interaction.guild?.channels
-                .fetch(kv.value)
-                .catch(() => null);
+            const channel = await getChannelOrNull(interaction.guild, kv.value);
 
             if (!channel || !channel.isTextBased()) {
                 return activeInteraction.editReply(
@@ -249,17 +248,14 @@ export async function handleEdit(
                         ...outcome,
                         started: true,
                         imageUrls,
-                        entries: fetchEntries(updatedGiveaway.uuid),
+                        entries: getEntries(updatedGiveaway.uuid),
                         endTime: updatedGiveaway.endTime!,
                     }),
                 ],
                 flags: MessageFlags.IsComponentsV2,
             });
         } catch (error) {
-            logger.error(
-                '[G] Failed to update giveaway announcement: ',
-                error,
-            );
+            logger.error('[G] Failed to update giveaway announcement: ', error);
 
             return activeInteraction.editReply(
                 containerDisplay({

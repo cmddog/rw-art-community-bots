@@ -10,6 +10,7 @@ import { giveaways, keyValue } from '../../db/schema.js';
 import {
     containerDisplay,
     fireAndForget,
+    getChannelOrNull,
     reply,
     showConfirmContainer,
 } from '../../utils.js';
@@ -89,11 +90,10 @@ export async function handleDelete(
             warning =
                 " Its messages weren't deleted, because there is no giveaway channel set";
         } else {
-            const channel =
-                activeInteraction.guild?.channels.cache.get(kv.value) ??
-                (await activeInteraction.guild?.channels
-                    .fetch(kv.value)
-                    .catch(() => null));
+            const channel = await getChannelOrNull(
+                activeInteraction.guild,
+                kv.value,
+            );
 
             if (!channel || !channel.isTextBased()) {
                 warning =

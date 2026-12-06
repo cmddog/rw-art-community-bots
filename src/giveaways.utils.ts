@@ -26,7 +26,7 @@ import {
     showConfirmContainer,
 } from './utils.js';
 import { db } from './db/client.js';
-import { giveawayParticipants } from './db/schema.js';
+import { giveawayParticipants, giveaways } from './db/schema.js';
 import { count, eq } from 'drizzle-orm';
 
 export function giveawayContainer(data: GiveawayMessageData): ContainerBuilder {
@@ -267,12 +267,31 @@ export async function showModConfirmButtons(
     );
 }
 
-export function fetchEntries(uuid: string) {
+export function getEntries(uuid: string) {
     return (
         db
             .select({ entries: count() })
             .from(giveawayParticipants)
             .where(eq(giveawayParticipants.giveawayId, uuid))
             .get()!.entries ?? 0
+    );
+}
+
+export function getRunningGiveaways(): string[] {
+    const running = db
+        .select({
+            title: giveaways.title,
+            creatorId: giveaways.creatorId,
+            pingRoleId: giveaways.pingRoleId,
+            announcementUrl: giveaways.announcementMessageUrl,
+        })
+        .from(giveaways)
+        .where(eq(giveaways.status, 'active'))
+        .orderBy(giveaways.endTime)
+        .all();
+
+    return running.map(
+        (g) =>
+            `${g.pingRoleId ? `<@&${g.pingRoleId}> – ` : ''}${g.title} by <@${g.creatorId}> ([Jump](${g.announcementUrl}))`,
     );
 }

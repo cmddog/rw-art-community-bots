@@ -23,6 +23,7 @@ import {
     daysToMillis,
     deferReply,
     fireAndForget,
+    getChannelOrNull,
     reply,
 } from '../../utils.js';
 import {
@@ -181,11 +182,7 @@ export async function handleStart(
         pingRole = roles[0]!;
     }
 
-    const channel =
-        activeInteraction.guild?.channels.cache.get(kv.value) ??
-        (await activeInteraction.guild?.channels
-            .fetch(kv.value)
-            .catch(() => null));
+    const channel = await getChannelOrNull(interaction.guild, kv.value);
 
     if (!channel || !channel.isSendable()) {
         return reply(
@@ -231,6 +228,7 @@ export async function handleStart(
             endTime,
             status: 'active',
             announcementMessageId: message.id,
+            announcementMessageUrl: message.url,
             pingRoleId: pingRole?.id,
         })
         .where(eq(giveaways.uuid, giveaway.uuid))

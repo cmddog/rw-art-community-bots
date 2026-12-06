@@ -54,6 +54,7 @@ export const giveaways = sqliteTable(
         startTime: integer(),
         endTime: integer(),
         announcementMessageId: text(),
+        announcementMessageUrl: text(),
         winnersMessageId: text(),
         fullyCompletedTime: integer(),
     },
@@ -64,7 +65,7 @@ export const giveaways = sqliteTable(
         ),
         check(
             'started_requires_announcement_start_time_end_time',
-            sql`${table.status} NOT IN ('active', 'ending', 'completed') OR (${table.announcementMessageId} IS NOT NULL AND ${table.startTime} IS NOT NULL AND ${table.endTime} IS NOT NULL)`,
+            sql`${table.status} NOT IN ('active', 'ending', 'completed') OR (${table.announcementMessageId} IS NOT NULL AND ${table.announcementMessageUrl} IS NOT NULL AND ${table.startTime} IS NOT NULL AND ${table.endTime} IS NOT NULL)`,
         ),
         check(
             'ending_requires_winners',

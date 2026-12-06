@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "a5760acd-a9b0-4785-aca3-c5ed8977a4f3",
+  "id": "592afc27-962f-415e-87c9-18b0f605dddd",
   "prevId": "61973c2f-0a10-4a84-b73e-353ffe2fb623",
   "tables": {
     "giveaway_participants": {
@@ -214,6 +214,13 @@
           "notNull": false,
           "autoincrement": false
         },
+        "announcementMessageUrl": {
+          "name": "announcementMessageUrl",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "winnersMessageId": {
           "name": "winnersMessageId",
           "type": "text",
@@ -240,7 +247,7 @@
         },
         "started_requires_announcement_start_time_end_time": {
           "name": "started_requires_announcement_start_time_end_time",
-          "value": "\"giveaways\".\"status\" NOT IN ('active', 'ending', 'completed') OR (\"giveaways\".\"announcementMessageId\" IS NOT NULL AND \"giveaways\".\"startTime\" IS NOT NULL AND \"giveaways\".\"endTime\" IS NOT NULL)"
+          "value": "\"giveaways\".\"status\" NOT IN ('active', 'ending', 'completed') OR (\"giveaways\".\"announcementMessageId\" IS NOT NULL AND \"giveaways\".\"announcementMessageUrl\" IS NOT NULL AND \"giveaways\".\"startTime\" IS NOT NULL AND \"giveaways\".\"endTime\" IS NOT NULL)"
         },
         "ending_requires_winners": {
           "name": "ending_requires_winners",
