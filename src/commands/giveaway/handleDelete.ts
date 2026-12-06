@@ -120,7 +120,7 @@ export async function handleDelete(
 
     db.delete(giveaways).where(eq(giveaways.uuid, uuid)).run();
     logger.info(
-        `[Giveaways] Deleted giveaway: '${giveaway.title}'${isOtherUsersGiveaway ? ` by ${interaction.user.username} (${interaction.user.id})` : ''}`,
+        `[G] Deleted giveaway: '${giveaway.title}'${isOtherUsersGiveaway ? ` by ${interaction.user.username} (${interaction.user.id})` : ''}`,
     );
     cancelScheduledAction(uuid);
 

@@ -23,6 +23,7 @@ CREATE TABLE `giveaways` (
 	`number_of_winners` integer NOT NULL,
 	`description` text,
 	`imageUrls` text,
+	`post_completion_message` text,
 	`status` text DEFAULT 'pending' NOT NULL,
 	`creatorId` text NOT NULL,
 	`pingRoleId` text,

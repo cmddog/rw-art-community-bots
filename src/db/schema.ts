@@ -46,6 +46,7 @@ export const giveaways = sqliteTable(
         numberOfWinners: integer('number_of_winners').notNull(),
         description: text(),
         imageUrls: text(),
+        postCompletionMessage: text('post_completion_message'),
         status: text().$type<GiveawayStatus>().notNull().default('pending'),
         creatorId: text().notNull(),
         pingRoleId: text(),

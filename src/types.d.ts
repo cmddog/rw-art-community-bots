@@ -67,7 +67,11 @@ export type GiveawayMessageData = GiveawayMessageBase &
 
 export type GiveawayInput = Pick<
     typeof giveaways.$inferInsert,
-    'title' | 'duration' | 'numberOfWinners' | 'description'
+    | 'title'
+    | 'duration'
+    | 'numberOfWinners'
+    | 'description'
+    | 'postCompletionMessage'
 > & {
     attachments: Attachment[] | null;
 };

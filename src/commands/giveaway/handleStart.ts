@@ -222,7 +222,7 @@ export async function handleStart(
     });
 
     logger.info(
-        `[Giveaways] Giveaway announcement sent for ${giveaway.title} (${giveaway.uuid})`,
+        `[G] Giveaway announcement sent for ${giveaway.title} (${giveaway.uuid})`,
     );
 
     db.update(giveaways)
@@ -237,7 +237,7 @@ export async function handleStart(
         .run();
 
     logger.info(
-        `[Giveaways] Database status for '${giveaway.title}' updated to 'active'`,
+        `[G] Database status for '${giveaway.title}' updated to 'active'`,
     );
 
     scheduleGiveawayAction(giveaway.uuid, endTime);

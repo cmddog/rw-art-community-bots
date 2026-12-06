@@ -19,11 +19,14 @@ export async function handleCreate(
 ): Promise<unknown> {
     const attachment = interaction.options.getAttachment('image');
     const input: GiveawayInput = {
-        title: interaction.options.getString('title'),
+        title: interaction.options.getString('title')?.trim(),
         duration: interaction.options.getInteger('duration'),
         numberOfWinners: interaction.options.getInteger('number-of-winners'),
-        description: interaction.options.getString('description'),
+        description: interaction.options.getString('description')?.trim(),
         attachments: attachment ? [attachment] : null,
+        postCompletionMessage: interaction.options
+            .getString('post-completion-message')
+            ?.trim(),
     };
 
     const creatorId = interaction.user.id;
@@ -61,13 +64,14 @@ export async function handleCreate(
             numberOfWinners: input.numberOfWinners,
             description: input.description,
             imageUrls: attachmentURLs ? JSON.stringify(attachmentURLs) : null,
+            postCompletionMessage: input.postCompletionMessage,
             creatorId,
             creationTime: Date.now(),
         })
         .run();
 
     logger.info(
-        `New giveaway '${input.title}' (${uuid}) inserted by ${interaction.user.username} (${interaction.user.id})`,
+        `[G] New giveaway '${input.title}' (${uuid}) inserted by ${interaction.user.username} (${interaction.user.id})`,
     );
 
     const giveaway = giveawayContainer({
@@ -89,6 +93,13 @@ export async function handleCreate(
                 color: 'primary',
             }),
             giveaway,
+            ...(input.postCompletionMessage
+                ? [
+                      buildContainer({
+                          text: `**Post Completion Message:** ${input.postCompletionMessage}`,
+                      }),
+                  ]
+                : []),
         ],
         flags: MessageFlags.IsComponentsV2,
         allowedMentions: { parse: [] },

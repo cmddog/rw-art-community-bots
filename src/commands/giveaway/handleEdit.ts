@@ -39,6 +39,9 @@ export async function handleEdit(
         numberOfWinners: interaction.options.getInteger('number-of-winners'),
         description: interaction.options.getString('description'),
         attachments: attachment ? [attachment] : null,
+        postCompletionMessage: interaction.options.getString(
+            'post-completion-message',
+        ),
     };
 
     const giveaway = db.query.giveaways
@@ -167,7 +170,7 @@ export async function handleEdit(
 
     if (!updatedGiveaway) {
         logger.warn(
-            `[Giveaways] Updated giveaway ${uuid}, but failed to fetch it afterwards`,
+            `[G] Updated giveaway ${uuid}, but failed to fetch it afterwards`,
         );
         return reply(
             activeInteraction,
@@ -179,7 +182,7 @@ export async function handleEdit(
     }
 
     logger.info(
-        `[Giveaways] Fields {${Object.keys(updates)}} updated in giveaway '${updatedGiveaway.title}' (${uuid})${interaction.user.id !== giveaway.creatorId ? ` by ${interaction.user.username} (${interaction.user.id})` : ''}`,
+        `[G] Fields {${Object.keys(updates)}} updated in giveaway '${updatedGiveaway.title}' (${uuid})${interaction.user.id !== giveaway.creatorId ? ` by ${interaction.user.username} (${interaction.user.id})` : ''}`,
     );
 
     const imageUrls = updatedGiveaway.imageUrls
@@ -254,7 +257,7 @@ export async function handleEdit(
             });
         } catch (error) {
             logger.error(
-                '[Giveaways] Failed to update giveaway announcement: ',
+                '[G] Failed to update giveaway announcement: ',
                 error,
             );
 
@@ -299,6 +302,13 @@ export async function handleEdit(
                 ended: false,
                 imageUrls,
             }),
+            ...(input.postCompletionMessage
+                ? [
+                      buildContainer({
+                          text: `**Post Completion Message:** ${input.postCompletionMessage}`,
+                      }),
+                  ]
+                : []),
         ],
         flags: MessageFlags.IsComponentsV2,
         allowedMentions: { parse: [] },

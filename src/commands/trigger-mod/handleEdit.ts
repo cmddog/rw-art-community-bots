@@ -52,7 +52,7 @@ export async function handleEdit(
             .where(nameEquals(triggers.name, currName))
             .run();
         logger.info(
-            `[Triggers] ${interaction.user.username} (${interaction.user.id}) changed the description of the trigger '${trigger.name}' from '${trigger.description}' to '${newDescription}'`,
+            `[T] ${interaction.user.username} (${interaction.user.id}) changed the description of the trigger '${trigger.name}' from '${trigger.description}' to '${newDescription}'`,
         );
     }
 
@@ -86,7 +86,7 @@ export async function handleEdit(
             .where(nameEquals(triggers.name, currName))
             .run();
         logger.info(
-            `[Triggers] ${interaction.user.username} (${interaction.user.id}) changed the name of the trigger '${trigger.name}' to '${newName}'`,
+            `[T] ${interaction.user.username} (${interaction.user.id}) changed the name of the trigger '${trigger.name}' to '${newName}'`,
         );
     }
 

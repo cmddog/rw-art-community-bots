@@ -109,7 +109,7 @@ export async function handleDelete(
 
             db.delete(triggers).where(nameEquals(triggers.name, name)).run();
             logger.info(
-                `[Triggers] ${interaction.user.username} (${interaction.user.id}) deleted trigger '${trigger.name}'`,
+                `[T] ${interaction.user.username} (${interaction.user.id}) deleted trigger '${trigger.name}'`,
             );
             await i.followUp(
                 containerDisplay({

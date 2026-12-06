@@ -46,6 +46,12 @@ const imageOption = new SlashCommandAttachmentOption()
     .setName('image')
     .setDescription('An image to be attached below the description');
 
+const postCompletionMessage = new SlashCommandStringOption()
+    .setName('post-completion-message')
+    .setDescription(
+        'The message the bot should send after the giveaway ends, when pinging the winners',
+    );
+
 export const data = new SlashCommandBuilder()
     .setName('giveaway')
     .setDescription('Giveaway commands')
@@ -60,7 +66,8 @@ export const data = new SlashCommandBuilder()
             .addIntegerOption(durationOption)
             .addIntegerOption(numberOfWinnersOption)
             .addStringOption(descriptionOption)
-            .addAttachmentOption(imageOption),
+            .addAttachmentOption(imageOption)
+            .addStringOption(postCompletionMessage),
     )
     // ⎯⎯⎯⎯⎯ START ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ START ⎯⎯⎯⎯⎯
     .addSubcommand((s) =>
@@ -95,7 +102,8 @@ export const data = new SlashCommandBuilder()
             .addIntegerOption(durationOption)
             .addIntegerOption(numberOfWinnersOption)
             .addStringOption(descriptionOption)
-            .addAttachmentOption(imageOption),
+            .addAttachmentOption(imageOption)
+            .addStringOption(postCompletionMessage),
     )
     // ⎯⎯⎯⎯⎯ DELETE ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ DELETE ⎯⎯⎯⎯⎯
     .addSubcommand((s) =>

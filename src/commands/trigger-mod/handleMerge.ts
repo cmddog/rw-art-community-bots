@@ -73,7 +73,7 @@ export async function handleMerge(
         .run();
     db.delete(triggers).where(nameEquals(triggers.name, source.name)).run();
     logger.info(
-        `[Triggers] ${interaction.user.username} (${interaction.user.id}) Merged the trigger '${sourceName}' into '${targetName}'`,
+        `[T] ${interaction.user.username} (${interaction.user.id}) Merged the trigger '${sourceName}' into '${targetName}'`,
     );
 
     fireAndForget(

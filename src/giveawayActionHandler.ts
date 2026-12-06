@@ -10,7 +10,7 @@ export function cancelScheduledAction(giveawayId: string) {
     if (timer !== undefined) {
         clearTimeout(timer);
         timers.delete(giveawayId);
-        logger.info(`[Giveaways] Cancelled scheduled action for ${giveawayId}`);
+        logger.info(`[G] Cancelled scheduled action for ${giveawayId}`);
     }
 }
 
@@ -25,7 +25,7 @@ export function scheduleGiveawayAction(giveawayId: string, deadline: number) {
 
     timers.set(giveawayId, timer);
     logger.info(
-        `[Giveaways] Scheduled action for ${giveawayId} to run in ${round(duration / 1000 / 60 / 60 / 24, 3)} day(s)`,
+        `[G] Scheduled action for ${giveawayId} to run in ${round(duration / 1000 / 60 / 60 / 24, 3)} day(s)`,
     );
 }
 

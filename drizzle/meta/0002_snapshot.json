@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "252eb77a-b57f-42a5-b716-9a104e178983",
+  "id": "a5760acd-a9b0-4785-aca3-c5ed8977a4f3",
   "prevId": "61973c2f-0a10-4a84-b73e-353ffe2fb623",
   "tables": {
     "giveaway_participants": {
@@ -152,6 +152,13 @@
         },
         "imageUrls": {
           "name": "imageUrls",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "post_completion_message": {
+          "name": "post_completion_message",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
