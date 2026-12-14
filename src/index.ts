@@ -7,6 +7,7 @@ import { db } from './db/client.js';
 import { eq } from 'drizzle-orm';
 import { keyValue } from './db/schema.js';
 import { logger } from './logger.js';
+import { setGuild } from './discordClient.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -116,7 +117,7 @@ logger.info('Logging into client');
 await client.login(process.env.DISCORD_TOKEN);
 
 logger.info('Fetching guild...');
-export const guild = await client.guilds.fetch(process.env.GUILD_ID ?? '0'); // gotta change this if the bot is ever supposed to do more than one server for some reason
+setGuild(await client.guilds.fetch(process.env.GUILD_ID ?? '0')); // gotta change this if the bot is ever supposed to do more than one server for some reason
 logger.info('Guild fetched');
 
 const statusKv = db.query.keyValue

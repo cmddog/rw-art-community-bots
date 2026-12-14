@@ -11,7 +11,7 @@ import {
 import { db } from './db/client.js';
 import { and, eq, inArray } from 'drizzle-orm';
 import { giveawayParticipants, giveaways, keyValue } from './db/schema.js';
-import { guild } from './index.js';
+import { guild } from './discordClient.js';
 import { type Message, MessageFlags } from 'discord.js';
 import { giveawayContainer, winnersMessage } from './giveaways.utils.js';
 
