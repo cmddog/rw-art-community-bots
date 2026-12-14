@@ -268,3 +268,11 @@ export const getChannelOrNull = async (
 ): Promise<GuildBasedChannel | undefined | null> =>
     guild?.channels.cache.get(id) ??
     (await guild?.channels.fetch(id).catch(() => null));
+
+// Source: https://www.geeksforgeeks.org/dsa/shuffle-a-given-array-using-fisher-yates-shuffle-algorithm/
+export function shuffleArray(arr: any[]) {
+    for (let i = arr.length - 1; i > 0; i--) {
+        let j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+}

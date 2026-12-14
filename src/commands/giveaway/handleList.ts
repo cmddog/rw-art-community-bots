@@ -2,7 +2,7 @@ import { type ChatInputCommandInteraction, MessageFlags } from 'discord.js';
 import { db } from '../../db/client.js';
 import { giveaways } from '../../db/schema.js';
 import { eq } from 'drizzle-orm';
-import { buildContainer } from '../../utils.js';
+import { buildContainer, daysToMillis } from '../../utils.js';
 import { getRunningGiveaways } from '../../giveaways.utils.js';
 
 export async function handleList(
@@ -18,6 +18,7 @@ export async function handleList(
                 pingRoleId: giveaways.pingRoleId,
                 announcementUrl: giveaways.announcementMessageUrl,
                 status: giveaways.status,
+                creationTime: giveaways.creationTime,
             })
             .from(giveaways)
             .where(eq(giveaways.creatorId, interaction.user.id))
@@ -29,7 +30,7 @@ export async function handleList(
                 `**${g.status}** – ${g.title}` +
                 (g.status !== 'pending'
                     ? ` ([Jump](${g.announcementUrl}))`
-                    : ''),
+                    : ` (Pruning <t:${Math.floor((g.creationTime + daysToMillis(5)) / 1000)}:R>)`),
         );
     } else {
         list = getRunningGiveaways();

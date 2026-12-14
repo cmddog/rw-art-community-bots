@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "592afc27-962f-415e-87c9-18b0f605dddd",
+  "id": "c3551817-9772-4e95-8b15-6ee4b957bb09",
   "prevId": "61973c2f-0a10-4a84-b73e-353ffe2fb623",
   "tables": {
     "giveaway_participants": {
@@ -20,6 +20,21 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
+        },
+        "won_at": {
+          "name": "won_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "claimed": {
+          "name": "claimed",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
         }
       },
       "indexes": {},
@@ -56,59 +71,6 @@
       "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "giveaway_winners": {
-      "name": "giveaway_winners",
-      "columns": {
-        "giveaway_id": {
-          "name": "giveaway_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "claimed_at": {
-          "name": "claimed_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "giveaway_winners_giveaway_id_giveaways_uuid_fk": {
-          "name": "giveaway_winners_giveaway_id_giveaways_uuid_fk",
-          "tableFrom": "giveaway_winners",
-          "tableTo": "giveaways",
-          "columnsFrom": [
-            "giveaway_id"
-          ],
-          "columnsTo": [
-            "uuid"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "cascade"
-        }
-      },
-      "compositePrimaryKeys": {
-        "giveaway_winners_giveaway_id_user_id_pk": {
-          "columns": [
-            "giveaway_id",
-            "user_id"
-          ],
-          "name": "giveaway_winners_giveaway_id_user_id_pk"
-        }
-      },
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
@@ -248,10 +210,6 @@
         "started_requires_announcement_start_time_end_time": {
           "name": "started_requires_announcement_start_time_end_time",
           "value": "\"giveaways\".\"status\" NOT IN ('active', 'ending', 'completed') OR (\"giveaways\".\"announcementMessageId\" IS NOT NULL AND \"giveaways\".\"announcementMessageUrl\" IS NOT NULL AND \"giveaways\".\"startTime\" IS NOT NULL AND \"giveaways\".\"endTime\" IS NOT NULL)"
-        },
-        "ending_requires_winners": {
-          "name": "ending_requires_winners",
-          "value": "\"giveaways\".\"status\" <> 'ending' OR \"giveaways\".\"winnersMessageId\" IS NOT NULL"
         },
         "completed_requires_time": {
           "name": "completed_requires_time",

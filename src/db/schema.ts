@@ -90,26 +90,9 @@ export const giveawayParticipants = sqliteTable('giveaway_participants', {
             onUpdate: 'cascade',
         }),
     userId: text('user_id').notNull(),
+    wonAt: integer('won_at'),
+    claimed: integer({ mode: 'boolean' }).default(false).notNull(),
 });
-
-export const giveawayWinners = sqliteTable(
-    'giveaway_winners',
-    {
-        giveawayId: text('giveaway_id')
-            .notNull()
-            .references(() => giveaways.uuid, {
-                onDelete: 'cascade',
-                onUpdate: 'cascade',
-            }),
-        userId: text('user_id').notNull(),
-        claimedAt: integer('claimed_at'),
-    },
-    (table) => [
-        primaryKey({
-            columns: [table.giveawayId, table.userId],
-        }),
-    ],
-);
 
 export const giveawayPingRoles = sqliteTable('giveaway_ping_roles', {
     roleId: text().primaryKey(),

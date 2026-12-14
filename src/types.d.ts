@@ -45,6 +45,7 @@ type GiveawayMessageBase = {
     uuid: string;
 };
 
+// this could probably be a bit cleaner by using GiveawayStatus but idc enough
 export type GiveawayMessageData = GiveawayMessageBase &
     (
         | {
@@ -61,7 +62,7 @@ export type GiveawayMessageData = GiveawayMessageBase &
               | {
                     ended: false;
                 }
-              | { ended: true; winners: string[] }
+              | { ended: true; winners: string[]; noEntries?: boolean }
           ))
     );
 
@@ -74,6 +75,12 @@ export type GiveawayInput = Pick<
     | 'postCompletionMessage'
 > & {
     attachments: Attachment[] | null;
+};
+
+export type WinnersMessageData = {
+    uuid: string;
+    creatorId: string;
+    postCompletionMessage: string | null;
 };
 
 export type GiveawayStatus = 'pending' | 'active' | 'ending' | 'completed';

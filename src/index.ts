@@ -115,6 +115,10 @@ logger.info('Loaded event handlers');
 logger.info('Logging into client');
 await client.login(process.env.DISCORD_TOKEN);
 
+logger.info('Fetching guild...');
+export const guild = await client.guilds.fetch(process.env.GUILD_ID ?? '0'); // gotta change this if the bot is ever supposed to do more than one server for some reason
+logger.info('Guild fetched');
+
 const statusKv = db.query.keyValue
     .findFirst({
         where: eq(keyValue.key, 'status'),

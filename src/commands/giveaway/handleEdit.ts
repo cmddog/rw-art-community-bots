@@ -10,8 +10,8 @@ import {
 } from 'discord.js';
 import type { GiveawayInput } from '../../types.js';
 import { db } from '../../db/client.js';
-import { eq } from 'drizzle-orm';
-import { giveaways, giveawayWinners, keyValue } from '../../db/schema.js';
+import { and, eq, isNotNull } from 'drizzle-orm';
+import { giveawayParticipants, giveaways, keyValue } from '../../db/schema.js';
 import {
     buildContainer,
     buildTextDisplay,
@@ -226,9 +226,14 @@ export async function handleEdit(
             }
 
             const winners = db
-                .select({ userId: giveawayWinners.userId })
-                .from(giveawayWinners)
-                .where(eq(giveawayWinners.giveawayId, giveaway.uuid))
+                .select({ userId: giveawayParticipants.userId })
+                .from(giveawayParticipants)
+                .where(
+                    and(
+                        eq(giveawayParticipants.giveawayId, giveaway.uuid),
+                        isNotNull(giveawayParticipants.wonAt),
+                    ),
+                )
                 .all()
                 .map((row) => row.userId);
 

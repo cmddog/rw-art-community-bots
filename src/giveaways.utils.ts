@@ -1,4 +1,8 @@
-import type { GiveawayInput, GiveawayMessageData } from './types.js';
+import type {
+    GiveawayInput,
+    GiveawayMessageData,
+    WinnersMessageData,
+} from './types.js';
 import {
     ActionRowBuilder,
     ButtonBuilder,
@@ -98,7 +102,9 @@ export function giveawayContainer(data: GiveawayMessageData): ContainerBuilder {
             .addSeparatorComponents()
             .addTextDisplayComponents(
                 buildTextDisplay(
-                    `**Winners: ${data.winners.map((id) => `<@${id}>`).join(' ')}**`,
+                    data.noEntries
+                        ? 'There were no entries, so no winners have been picked'
+                        : `**Winner${data.numberOfWinners > 1 ? 's' : ''}: ${data.winners.map((id) => `<@${id}>`).join(' ')}**`,
                 ),
             );
 
@@ -107,6 +113,43 @@ export function giveawayContainer(data: GiveawayMessageData): ContainerBuilder {
     );
 
     return container;
+}
+
+export function winnersMessage(
+    data: WinnersMessageData,
+    winnerIds: string[],
+    pending: number,
+    fewerOrEqualEntries: boolean = false,
+): ContainerBuilder {
+    return new ContainerBuilder().addSectionComponents(
+        new SectionBuilder()
+            .addTextDisplayComponents(
+                buildTextDisplay(
+                    '**This Giveaway has concluded!**\nThe winners are: ' +
+                        winnerIds.map((id) => `<@${id}>`).join(', ') +
+                        (fewerOrEqualEntries
+                            ? '\nThere were fewer entries than possible winners, so everyone wins!'
+                            : pending
+                              ? `\n${pending} are still pending. You must click Claim within the next 24 hours or be rerolled automatically`
+                              : ''),
+                ),
+                ...(data.postCompletionMessage
+                    ? [
+                          buildTextDisplay(
+                              `**Message from <@${data.creatorId}>:**\n${data.postCompletionMessage}`,
+                          ),
+                      ]
+                    : []),
+            )
+            .setButtonAccessory(
+                new ButtonBuilder()
+                    .setCustomId(`giveaway:${data.uuid}:claim`)
+                    .setLabel('Claim')
+                    .setEmoji({ name: '🎉' })
+                    .setStyle(ButtonStyle.Primary)
+                    .setDisabled(fewerOrEqualEntries || pending < 1),
+            ),
+    );
 }
 
 export async function handleGiveawayModal(
