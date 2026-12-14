@@ -129,7 +129,7 @@ export function winnersMessage(
         new SectionBuilder()
             .addTextDisplayComponents(
                 buildTextDisplay(
-                    `**The Giveaway "${data.title}" has concluded!**\nThe winner${winnerIds.length === 1 ? ' is' : 's are'}: ` +
+                    `**The Giveaway **${data.title}** has concluded!**\nThe winner${winnerIds.length === 1 ? ' is' : 's are'}: ` +
                         winnerIds.map((id) => `<@${id}>`).join(', ') +
                         (fewerOrEqualEntries
                             ? '\nThere were fewer entries than possible winners, so everyone wins!'

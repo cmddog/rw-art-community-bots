@@ -130,29 +130,32 @@ async function handleGiveawayButton(interaction: ButtonInteraction) {
 
             if (!!entryQuery.sync()) {
                 try {
-                    const btn = await (
-                        await reply(interaction, {
-                            flags: MessageFlags.IsComponentsV2,
-                            components: [
-                                new ContainerBuilder().addSectionComponents(
-                                    new SectionBuilder()
-                                        .addTextDisplayComponents(
-                                            buildTextDisplay(
-                                                'You have already entered this giveaway. If you would like to retract your entry, click the button to the side',
-                                            ),
-                                        )
-                                        .setButtonAccessory(
-                                            new ButtonBuilder()
-                                                .setCustomId('leave')
-                                                .setLabel('Leave Giveaway')
-                                                .setStyle(ButtonStyle.Danger),
+                    const response = await reply(interaction, {
+                        flags: MessageFlags.IsComponentsV2,
+                        components: [
+                            new ContainerBuilder().addSectionComponents(
+                                new SectionBuilder()
+                                    .addTextDisplayComponents(
+                                        buildTextDisplay(
+                                            'You have already entered this giveaway. If you would like to retract your entry, click the button to the side',
                                         ),
-                                ),
-                            ],
-                        })
-                    ).awaitMessageComponent({
+                                    )
+                                    .setButtonAccessory(
+                                        new ButtonBuilder()
+                                            .setCustomId(`leave:${uuid}`)
+                                            .setLabel('Leave Giveaway')
+                                            .setStyle(ButtonStyle.Danger),
+                                    ),
+                            ),
+                        ],
+                    });
+                    const message = await response.fetch();
+                    const btn = await message.awaitMessageComponent({
                         time: 60_000,
                         componentType: ComponentType.Button,
+                        filter: (i) =>
+                            i.customId === `leave:${uuid}` &&
+                            i.user.id === interaction.user.id,
                     });
 
                     const g = giveawayQuery.sync();

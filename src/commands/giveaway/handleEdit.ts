@@ -17,7 +17,6 @@ import {
     buildTextDisplay,
     containerDisplay,
     daysToMillis,
-    getChannelOrNull,
     reply,
 } from '../../utils.js';
 import {
@@ -45,11 +44,10 @@ export async function handleEdit(
         ),
     };
 
-    const giveaway = db.query.giveaways
-        .findFirst({
-            where: eq(giveaways.uuid, uuid),
-        })
-        .sync();
+    const giveawayQuery = db.query.giveaways.findFirst({
+        where: eq(giveaways.uuid, uuid),
+    });
+    const giveaway = giveawayQuery.sync();
 
     if (!giveaway) {
         return reply(
@@ -106,6 +104,13 @@ export async function handleEdit(
             );
             if (!confirmInteraction) return;
             else activeInteraction = confirmInteraction;
+            if (!giveawayQuery.sync())
+                return activeInteraction.reply(
+                    containerDisplay({
+                        text: 'That giveaway no longer exists',
+                        color: 'error',
+                    }),
+                );
         }
     }
 
@@ -122,6 +127,13 @@ export async function handleEdit(
         if (!modalResult || !(modalResult instanceof ModalSubmitInteraction))
             return;
         activeInteraction = modalResult;
+        if (!giveawayQuery.sync())
+            return activeInteraction.reply(
+                containerDisplay({
+                    text: 'That giveaway no longer exists',
+                    color: 'error',
+                }),
+            );
     }
 
     if (noEdits()) {
@@ -214,7 +226,9 @@ export async function handleEdit(
         await activeInteraction.deferReply();
         let message;
         try {
-            const channel = await getChannelOrNull(interaction.guild, kv.value);
+            const channel = await activeInteraction.guild?.channels
+                .fetch(kv.value)
+                .catch(() => null);
 
             if (!channel || !channel.isTextBased()) {
                 return activeInteraction.editReply(

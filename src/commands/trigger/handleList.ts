@@ -106,6 +106,7 @@ export async function handleList(
     const collector = message.createMessageComponentCollector({
         time: 120_000,
         componentType: ComponentType.Button,
+        filter: (i) => i.user.id === interaction.user.id,
     });
 
     collector.on('collect', async (i) => {

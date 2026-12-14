@@ -15,7 +15,6 @@ import {
     ComponentType,
     ContainerBuilder,
     Guild,
-    type GuildBasedChannel,
     type GuildTextBasedChannel,
     type InteractionReplyOptions,
     MessageFlags,
@@ -32,6 +31,7 @@ import {
     uniqueNamesGenerator,
 } from 'unique-names-generator';
 import { logger } from './logger.js';
+import { randomUUIDv7 } from 'node:crypto';
 
 export function isCommand(value: unknown): value is Command {
     return (
@@ -191,7 +191,7 @@ export function deferReply(interaction: RepliableInteraction) {
 }
 
 export function daysToMillis(days: number) {
-    return 1000 * 60 * 60 * 24 * days;
+    return 1000 * /*60 * 60 **/ 24 * days;
 }
 
 /**
@@ -202,6 +202,7 @@ export async function showConfirmContainer(
     content: string,
     ephemeral: boolean = true,
 ): Promise<ButtonInteraction | undefined> {
+    const uuid = randomUUIDv7();
     const messageContent = (
         confirmed: boolean = false,
     ): PartialMessageOptions => {
@@ -213,12 +214,12 @@ export async function showConfirmContainer(
                         new ActionRowBuilder<ButtonBuilder>().setComponents(
                             new ButtonBuilder()
                                 .setLabel('Cancel')
-                                .setCustomId('cancel')
+                                .setCustomId(`dialog:${uuid}:cancel`)
                                 .setStyle(ButtonStyle.Secondary)
                                 .setDisabled(confirmed),
                             new ButtonBuilder()
                                 .setLabel(confirmed ? 'Confirmed' : 'Confirm')
-                                .setCustomId('confirm')
+                                .setCustomId(`dialog:${uuid}:confirm`)
                                 .setStyle(ButtonStyle.Danger)
                                 .setDisabled(confirmed),
                         ),
@@ -237,10 +238,14 @@ export async function showConfirmContainer(
         const i = await message.awaitMessageComponent({
             time: 60_000,
             componentType: ComponentType.Button,
-            filter: (i) => i.user.id === interaction.user.id,
+            filter: (i) =>
+                i.user.id === interaction.user.id &&
+                i.customId.startsWith(`dialog:${uuid}:`),
         });
 
-        if (i.customId === 'confirm') {
+        const [_, __, action] = i.customId.split(':');
+
+        if (action === 'confirm') {
             await interaction.editReply(messageContent(true));
             return i;
         }
@@ -261,13 +266,6 @@ export const round = (n: number, dp: number) => {
     const h = +'1'.padEnd(dp + 1, '0');
     return Math.round(n * h) / h;
 };
-
-export const getChannelOrNull = async (
-    guild: Guild | null,
-    id: string,
-): Promise<GuildBasedChannel | undefined | null> =>
-    guild?.channels.cache.get(id) ??
-    (await guild?.channels.fetch(id).catch(() => null));
 
 // Source: https://www.geeksforgeeks.org/dsa/shuffle-a-given-array-using-fisher-yates-shuffle-algorithm/
 export function shuffleArray(arr: any[]) {

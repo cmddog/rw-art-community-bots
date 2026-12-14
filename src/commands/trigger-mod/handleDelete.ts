@@ -74,6 +74,8 @@ export async function handleDelete(
     });
     const message = await interaction.reply(buildConfirmationReply(false));
 
+    // Using a collector since the message is not ephemeral and others can click it
+    // This way we can respond if someone else clicks the button, rather than just filtering it and timing out
     const collector = message.createMessageComponentCollector({
         time: 60_000,
         componentType: ComponentType.Button,

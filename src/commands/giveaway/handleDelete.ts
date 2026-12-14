@@ -10,7 +10,6 @@ import { giveaways, keyValue } from '../../db/schema.js';
 import {
     containerDisplay,
     fireAndForget,
-    getChannelOrNull,
     reply,
     showConfirmContainer,
 } from '../../utils.js';
@@ -23,9 +22,10 @@ export async function handleDelete(
 ): Promise<unknown> {
     const uuid = interaction.options.getString('id', true);
 
-    const giveaway = db.query.giveaways
-        .findFirst({ where: eq(giveaways.uuid, uuid) })
-        .sync();
+    const giveawayQuery = db.query.giveaways.findFirst({
+        where: eq(giveaways.uuid, uuid),
+    });
+    const giveaway = giveawayQuery.sync();
 
     if (!giveaway) {
         return reply(
@@ -80,6 +80,13 @@ export async function handleDelete(
             );
             if (!confirm) return;
             activeInteraction = confirm;
+            if (!giveawayQuery.sync())
+                return activeInteraction.reply(
+                    containerDisplay({
+                        text: 'That giveaway no longer exists',
+                        color: 'error',
+                    }),
+                );
         }
 
         const kv = db.query.keyValue
@@ -90,10 +97,9 @@ export async function handleDelete(
             warning =
                 " Its messages weren't deleted, because there is no giveaway channel set";
         } else {
-            const channel = await getChannelOrNull(
-                activeInteraction.guild,
-                kv.value,
-            );
+            const channel = await activeInteraction.guild?.channels
+                .fetch(kv.value)
+                .catch(() => null);
 
             if (!channel || !channel.isTextBased()) {
                 warning =

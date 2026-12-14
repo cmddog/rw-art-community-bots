@@ -23,7 +23,6 @@ import {
     daysToMillis,
     deferReply,
     fireAndForget,
-    getChannelOrNull,
     reply,
 } from '../../utils.js';
 import {
@@ -62,7 +61,7 @@ export async function handleStart(
         );
     }
 
-    if (giveaway.startTime) {
+    if (giveaway.status !== 'pending') {
         return reply(
             interaction,
             containerDisplay({
@@ -182,7 +181,9 @@ export async function handleStart(
         pingRole = roles[0]!;
     }
 
-    const channel = await getChannelOrNull(interaction.guild, kv.value);
+    const channel = await interaction.guild?.channels
+        .fetch(kv.value)
+        .catch(() => null);
 
     if (!channel || !channel.isSendable()) {
         return reply(

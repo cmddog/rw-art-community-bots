@@ -119,7 +119,7 @@ export async function handleSubscribe(
                     )
                     .setButtonAccessory(
                         new ButtonBuilder()
-                            .setCustomId(`update:${m.name}`)
+                            .setCustomId(`trigger:update:${m.name}`)
                             .setLabel('Subscribe')
                             .setStyle(ButtonStyle.Secondary),
                     ),
@@ -148,11 +148,11 @@ export async function handleSubscribe(
             new ButtonBuilder()
                 .setLabel('Cancel')
                 .setStyle(ButtonStyle.Danger)
-                .setCustomId('cancel'),
+                .setCustomId('trigger:cancel'),
             new ButtonBuilder()
                 .setLabel('None Match — Create New Trigger')
                 .setStyle(ButtonStyle.Primary)
-                .setCustomId('insert'),
+                .setCustomId('trigger:insert'),
         );
 
         const message = await reply(interaction, {
@@ -164,9 +164,12 @@ export async function handleSubscribe(
             const btn = await message.awaitMessageComponent({
                 componentType: ComponentType.Button,
                 time: 60_000,
+                filter: (i) =>
+                    i.user.id === interaction.user.id &&
+                    i.customId.startsWith('trigger:'),
             });
 
-            const [action, value] = btn.customId.split(':');
+            const [_, action, value] = btn.customId.split(':');
 
             if (action === 'insert') {
                 if (!description) {
