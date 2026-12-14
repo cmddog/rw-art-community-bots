@@ -13,11 +13,13 @@ import {
     LabelBuilder,
     MediaGalleryBuilder,
     type MediaGalleryItemBuilder,
+    type Message,
     MessageFlags,
     ModalBuilder,
     type ModalSubmitInteraction,
     type RepliableInteraction,
     SectionBuilder,
+    SeparatorBuilder,
     StringSelectMenuBuilder,
     StringSelectMenuOptionBuilder,
     TextInputBuilder,
@@ -30,14 +32,15 @@ import {
     showConfirmContainer,
 } from './utils.js';
 import { db } from './db/client.js';
-import { giveawayParticipants, giveaways } from './db/schema.js';
+import { giveawayParticipants, giveaways, keyValue } from './db/schema.js';
 import { count, eq } from 'drizzle-orm';
+import { guild } from './discordClient.js';
 
 export function giveawayContainer(data: GiveawayMessageData): ContainerBuilder {
     const container = new ContainerBuilder();
 
     if (data.ended) container.setAccentColor(ACCENT_COLORS.error);
-    else container.setAccentColor(0xce8100);
+    else container.setAccentColor(0xf0b433);
 
     const title =
         data.started && data.pingRoleId && !data.ended
@@ -99,10 +102,10 @@ export function giveawayContainer(data: GiveawayMessageData): ContainerBuilder {
 
     if (data.ended)
         container
-            .addSeparatorComponents()
+            .addSeparatorComponents(new SeparatorBuilder())
             .addTextDisplayComponents(
                 buildTextDisplay(
-                    data.noEntries
+                    data.winners.length === 0
                         ? 'There were no entries, so no winners have been picked'
                         : `**Winner${data.numberOfWinners > 1 ? 's' : ''}: ${data.winners.map((id) => `<@${id}>`).join(' ')}**`,
                 ),
@@ -121,35 +124,42 @@ export function winnersMessage(
     pending: number,
     fewerOrEqualEntries: boolean = false,
 ): ContainerBuilder {
-    return new ContainerBuilder().addSectionComponents(
+    const completed = fewerOrEqualEntries || pending < 1;
+    const container = new ContainerBuilder().addSectionComponents(
         new SectionBuilder()
             .addTextDisplayComponents(
                 buildTextDisplay(
-                    '**This Giveaway has concluded!**\nThe winners are: ' +
+                    `**The Giveaway "${data.title}" has concluded!**\nThe winner${winnerIds.length === 1 ? ' is' : 's are'}: ` +
                         winnerIds.map((id) => `<@${id}>`).join(', ') +
                         (fewerOrEqualEntries
                             ? '\nThere were fewer entries than possible winners, so everyone wins!'
                             : pending
-                              ? `\n${pending} are still pending. You must click Claim within the next 24 hours or be rerolled automatically`
+                              ? (winnerIds.length === 1
+                                    ? ''
+                                    : `\n${pending} ${pending === 1 ? 'is' : 'are'} still pending. `) +
+                                `They must claim it within the next 24 hours or be rerolled automatically`
                               : ''),
                 ),
-                ...(data.postCompletionMessage
-                    ? [
-                          buildTextDisplay(
-                              `**Message from <@${data.creatorId}>:**\n${data.postCompletionMessage}`,
-                          ),
-                      ]
-                    : []),
             )
             .setButtonAccessory(
                 new ButtonBuilder()
                     .setCustomId(`giveaway:${data.uuid}:claim`)
-                    .setLabel('Claim')
-                    .setEmoji({ name: '🎉' })
+                    .setLabel(completed ? 'Claimed' : 'Claim')
+                    .setEmoji({ name: completed ? '🎊' : '🎉' })
                     .setStyle(ButtonStyle.Primary)
-                    .setDisabled(fewerOrEqualEntries || pending < 1),
+                    .setDisabled(completed),
             ),
     );
+    if (data.postCompletionMessage) {
+        container
+            .addSeparatorComponents(new SeparatorBuilder())
+            .addTextDisplayComponents(
+                buildTextDisplay(
+                    `**Message from <@${data.creatorId}>:**\n${data.postCompletionMessage}`,
+                ),
+            );
+    }
+    return container;
 }
 
 export async function handleGiveawayModal(
@@ -337,4 +347,62 @@ export function getRunningGiveaways(): string[] {
         (g) =>
             `${g.pingRoleId ? `<@&${g.pingRoleId}> – ` : ''}${g.title} by <@${g.creatorId}> ([Jump](${g.announcementUrl}))`,
     );
+}
+
+export async function updateEntryCount(uuid: string) {
+    const entries = getEntries(uuid);
+    const g = db.query.giveaways
+        .findFirst({ where: eq(giveaways.uuid, uuid) })
+        .sync();
+    const channel = await guild.channels.fetch(
+        (
+            db.query.keyValue
+                .findFirst({ where: eq(keyValue.key, 'giveawayChannelId') })
+                .sync() ?? { value: '0' }
+        ).value,
+    );
+
+    if (
+        !g ||
+        !g.announcementMessageId ||
+        g.status === 'pending' ||
+        !channel ||
+        !channel.isTextBased()
+    )
+        return false;
+
+    let message: Message | null = null;
+    try {
+        message = await channel.messages.fetch(g.announcementMessageId);
+    } catch {
+        return false;
+    }
+    const ended = g.status !== 'active';
+    await message.edit({
+        flags: MessageFlags.IsComponentsV2,
+        components: [
+            giveawayContainer({
+                ...g,
+                imageUrls: g.imageUrls ? JSON.parse(g.imageUrls) : null,
+                started: true,
+                entries,
+                endTime: g.endTime!,
+                ...(ended
+                    ? {
+                          ended: true,
+                          winners: db.query.giveawayParticipants
+                              .findMany({
+                                  where: eq(
+                                      giveawayParticipants.giveawayId,
+                                      uuid,
+                                  ),
+                              })
+                              .sync()
+                              .map((r) => r.userId),
+                      }
+                    : { ended: false }),
+            }),
+        ],
+    });
+    return true;
 }

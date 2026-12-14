@@ -148,7 +148,6 @@ async function runGiveawayAction(
         endTime: giveaway.endTime!,
         imageUrls: giveaway.imageUrls ? JSON.parse(giveaway.imageUrls) : null,
         entries: participantIds.length,
-        noEntries: participantIds.length === 0,
         winners: [] as string[],
     };
 
@@ -225,6 +224,10 @@ async function runGiveawayAction(
                 components: [
                     winnersMessage({ ...giveaway }, participantIds, 0, true),
                 ],
+                reply: {
+                    messageReference: giveaway.announcementMessageId!,
+                    failIfNotExists: true,
+                },
             });
             logger.info(`[G] Action for ${giveaway.uuid} completed`);
             return;
@@ -247,12 +250,12 @@ async function runGiveawayAction(
         const wMessage = await channel.send({
             flags: MessageFlags.IsComponentsV2,
             components: [
-                winnersMessage(
-                    { ...giveaway },
-                    winnerIds,
-                    participantIds.length,
-                ),
+                winnersMessage({ ...giveaway }, winnerIds, winnerIds.length),
             ],
+            reply: {
+                messageReference: giveaway.announcementMessageId!,
+                failIfNotExists: true,
+            },
         });
 
         db.transaction((tx) => {

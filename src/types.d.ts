@@ -62,7 +62,7 @@ export type GiveawayMessageData = GiveawayMessageBase &
               | {
                     ended: false;
                 }
-              | { ended: true; winners: string[]; noEntries?: boolean }
+              | { ended: true; winners: string[] }
           ))
     );
 
@@ -78,6 +78,7 @@ export type GiveawayInput = Pick<
 };
 
 export type WinnersMessageData = {
+    title: string;
     uuid: string;
     creatorId: string;
     postCompletionMessage: string | null;

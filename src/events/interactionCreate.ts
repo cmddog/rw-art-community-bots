@@ -1,12 +1,26 @@
 import {
+    ButtonBuilder,
     ButtonInteraction,
+    ButtonStyle,
+    ComponentType,
+    ContainerBuilder,
     Events,
     type Interaction,
     MessageFlags,
+    SectionBuilder,
 } from 'discord.js';
-import { containerDisplay, isAutocompleteCommand, reply } from '../utils.js';
+import {
+    buildTextDisplay,
+    containerDisplay,
+    isAutocompleteCommand,
+    reply,
+} from '../utils.js';
 import { handleStart } from '../commands/giveaway/handleStart.js';
 import { logger } from '../logger.js';
+import { db } from '../db/client.js';
+import { giveawayParticipants, giveaways } from '../db/schema.js';
+import { and, eq } from 'drizzle-orm';
+import { updateEntryCount } from '../giveaways.utils.js';
 
 export const name = Events.InteractionCreate;
 
@@ -91,6 +105,109 @@ async function handleGiveawayButton(interaction: ButtonInteraction) {
     switch (action) {
         case 'start': {
             return handleStart(interaction);
+        }
+        case 'enter': {
+            const giveawayQuery = db.query.giveaways.findFirst({
+                where: eq(giveaways.uuid, uuid),
+            });
+            const giveaway = giveawayQuery.sync();
+            if (!giveaway || giveaway.status !== 'active') {
+                return reply(
+                    interaction,
+                    containerDisplay({
+                        text: 'You can no longer change your entry to that giveaway',
+                        color: 'error',
+                    }),
+                );
+            }
+
+            const entryQuery = db.query.giveawayParticipants.findFirst({
+                where: and(
+                    eq(giveawayParticipants.giveawayId, uuid),
+                    eq(giveawayParticipants.userId, interaction.user.id),
+                ),
+            });
+
+            if (!!entryQuery.sync()) {
+                try {
+                    const btn = await (
+                        await reply(interaction, {
+                            flags: MessageFlags.IsComponentsV2,
+                            components: [
+                                new ContainerBuilder().addSectionComponents(
+                                    new SectionBuilder()
+                                        .addTextDisplayComponents(
+                                            buildTextDisplay(
+                                                'You have already entered this giveaway. If you would like to retract your entry, click the button to the side',
+                                            ),
+                                        )
+                                        .setButtonAccessory(
+                                            new ButtonBuilder()
+                                                .setCustomId('leave')
+                                                .setLabel('Leave Giveaway')
+                                                .setStyle(ButtonStyle.Danger),
+                                        ),
+                                ),
+                            ],
+                        })
+                    ).awaitMessageComponent({
+                        time: 60_000,
+                        componentType: ComponentType.Button,
+                    });
+
+                    const g = giveawayQuery.sync();
+                    if (!g || g.status !== 'active') {
+                        return btn.update(
+                            containerDisplay({
+                                text: 'You can no longer edit your entry for that giveaway',
+                                color: 'error',
+                            }),
+                        );
+                    } else if (!!entryQuery.sync()) {
+                        db.delete(giveawayParticipants)
+                            .where(
+                                and(
+                                    eq(giveawayParticipants.giveawayId, uuid),
+                                    eq(
+                                        giveawayParticipants.userId,
+                                        interaction.user.id,
+                                    ),
+                                ),
+                            )
+                            .run();
+                        await updateEntryCount(uuid);
+
+                        return btn.update(
+                            containerDisplay({
+                                text: 'Your entry was successfully removed',
+                                color: 'primary',
+                            }),
+                        );
+                    } else {
+                        return btn.update(
+                            containerDisplay({
+                                text: "You've already left the giveaway",
+                            }),
+                        );
+                    }
+                } catch {
+                    return interaction.editReply(
+                        containerDisplay({ text: 'Interaction timed out' }),
+                    );
+                }
+            } else {
+                db.insert(giveawayParticipants)
+                    .values({ giveawayId: uuid, userId: interaction.user.id })
+                    .run();
+                await updateEntryCount(uuid);
+                return reply(
+                    interaction,
+                    containerDisplay({
+                        text: 'You have successfully entered the giveaway! If you would like to retract your entry at any time, click the Enter button again',
+                        color: 'primary',
+                    }),
+                );
+            }
         }
         default:
             return reply(
