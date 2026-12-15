@@ -120,7 +120,7 @@ export async function insertTrigger(
 
     const pseudonym = await getOrCreatePseudonym(interaction.user.id);
     fireAndForget(
-        serverLog(interaction.guild!, [
+        serverLog([
             buildContainer({ color: 'primary' })
                 .addTextDisplayComponents(
                     buildTextDisplay('## Added New Trigger'),

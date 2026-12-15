@@ -14,7 +14,7 @@ import {
     type ChatInputCommandInteraction,
     ComponentType,
     ContainerBuilder,
-    Guild,
+    type GuildBasedChannel,
     type GuildTextBasedChannel,
     type InteractionReplyOptions,
     MessageFlags,
@@ -32,6 +32,7 @@ import {
 } from 'unique-names-generator';
 import { logger } from './logger.js';
 import { randomUUIDv7 } from 'node:crypto';
+import { guild } from './discordClient.js';
 
 export function isCommand(value: unknown): value is Command {
     return (
@@ -118,25 +119,17 @@ export function containerDisplay(
 }
 
 export async function serverLog(
-    guild: Guild,
     components: (ContainerBuilder | ActionRowBuilder<ButtonBuilder>)[],
 ) {
-    const row = db.query.keyValue
-        .findFirst({
-            where: eq(keyValue.key, 'loggingChannelId'),
-        })
-        .sync();
-
-    if (!row) return;
-
-    const channel = await guild.channels.fetch(row.value);
-    if (!channel?.isTextBased()) return;
+    const channel = await fetchKvChannelOrNull('loggingChannelId');
+    if (!channel || !channel.isTextBased()) return false;
 
     await channel.send({
         components,
         flags: MessageFlags.IsComponentsV2,
         allowedMentions: { parse: [] },
     });
+    return true;
 }
 
 export function fireAndForget(promise: Promise<unknown>) {
@@ -272,5 +265,21 @@ export function shuffleArray(arr: any[]) {
     for (let i = arr.length - 1; i > 0; i--) {
         let j = Math.floor(Math.random() * (i + 1));
         [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+}
+
+export async function fetchKvChannelOrNull(
+    key: string,
+): Promise<GuildBasedChannel | null> {
+    try {
+        return await guild.channels.fetch(
+            (
+                db.query.keyValue
+                    .findFirst({ where: eq(keyValue.key, key) })
+                    .sync() ?? { value: '-1' }
+            ).value,
+        );
+    } catch {
+        return null;
     }
 }

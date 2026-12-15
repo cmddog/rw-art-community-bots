@@ -113,7 +113,7 @@ export async function execute(interaction: ChatInputCommandInteraction) {
     });
 
     fireAndForget(
-        serverLog(interaction.guild!, [
+        serverLog([
             new ContainerBuilder()
                 .addSectionComponents(
                     new SectionBuilder()

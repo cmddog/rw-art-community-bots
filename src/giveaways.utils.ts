@@ -27,14 +27,18 @@ import {
 } from 'discord.js';
 import {
     ACCENT_COLORS,
+    buildContainer,
     buildTextDisplay,
     containerDisplay,
+    fetchKvChannelOrNull,
+    fireAndForget,
+    serverLog,
     showConfirmContainer,
 } from './utils.js';
 import { db } from './db/client.js';
-import { giveawayParticipants, giveaways, keyValue } from './db/schema.js';
+import { giveawayParticipants, giveaways } from './db/schema.js';
 import { count, eq } from 'drizzle-orm';
-import { guild } from './discordClient.js';
+import { logger } from './logger.js';
 
 export function giveawayContainer(data: GiveawayMessageData): ContainerBuilder {
     const container = new ContainerBuilder();
@@ -121,24 +125,21 @@ export function giveawayContainer(data: GiveawayMessageData): ContainerBuilder {
 export function winnersMessage(
     data: WinnersMessageData,
     winnerIds: string[],
-    pending: number,
+    pendingIds: string[],
     fewerOrEqualEntries: boolean = false,
 ): ContainerBuilder {
-    const completed = fewerOrEqualEntries || pending < 1;
+    const completed = fewerOrEqualEntries || pendingIds.length === 0;
     const container = new ContainerBuilder().addSectionComponents(
         new SectionBuilder()
             .addTextDisplayComponents(
                 buildTextDisplay(
-                    `**The Giveaway **${data.title}** has concluded!**\nThe winner${winnerIds.length === 1 ? ' is' : 's are'}: ` +
-                        winnerIds.map((id) => `<@${id}>`).join(', ') +
+                    `The Giveaway **${data.title}** has concluded and the winner${winnerIds.length === 1 ? ' is' : 's are'}: ` +
+                        winnerIds.map((id) => `<@${id}>`).join(' ') +
                         (fewerOrEqualEntries
                             ? '\nThere were fewer entries than possible winners, so everyone wins!'
-                            : pending
-                              ? (winnerIds.length === 1
-                                    ? ''
-                                    : `\n${pending} ${pending === 1 ? 'is' : 'are'} still pending. `) +
-                                `They must claim it within the next 24 hours or be rerolled automatically`
-                              : ''),
+                            : completed
+                              ? ''
+                              : `\n-# They must click Claim within 24 hours or be rerolled automatically\n-# Pending: ${pendingIds.map((id) => `<@${id}>`).join(' ')}`),
                 ),
             )
             .setButtonAccessory(
@@ -160,6 +161,45 @@ export function winnersMessage(
             );
     }
     return container;
+}
+
+export async function updateWinnersMessage(
+    uuid: string,
+    data: WinnersMessageData,
+    winnerIds: string[],
+    pending: string[],
+) {
+    const g = db.query.giveaways
+        .findFirst({ where: eq(giveaways.uuid, uuid) })
+        .sync();
+    const channel = await fetchKvChannelOrNull('giveawayChannelId');
+    if (!g || !g.winnersMessageId || !channel || !channel.isTextBased())
+        return false;
+    const message = await channel.messages
+        .fetch(g.winnersMessageId)
+        .catch(() => null);
+    if (!message) return false;
+    try {
+        await message.edit({
+            flags: MessageFlags.IsComponentsV2,
+            components: [winnersMessage(data, winnerIds, pending)],
+        });
+        return true;
+    } catch (e) {
+        logger.error(
+            `Something went wrong trying to edit the winners message of ${uuid}`,
+            e,
+        );
+        fireAndForget(
+            serverLog([
+                buildContainer({
+                    text: `Something went wrong trying to edit the message of **${uuid}**. Was it deleted? Either way, stuff's broken`,
+                    color: 'error',
+                }),
+            ]),
+        );
+        return false;
+    }
 }
 
 export async function handleGiveawayModal(
@@ -354,18 +394,12 @@ export async function updateEntryCount(uuid: string) {
     const g = db.query.giveaways
         .findFirst({ where: eq(giveaways.uuid, uuid) })
         .sync();
-    const channel = await guild.channels.fetch(
-        (
-            db.query.keyValue
-                .findFirst({ where: eq(keyValue.key, 'giveawayChannelId') })
-                .sync() ?? { value: '0' }
-        ).value,
-    );
+    const channel = await fetchKvChannelOrNull('giveawayChannelId');
 
     if (
         !g ||
         !g.announcementMessageId ||
-        g.status === 'pending' ||
+        g.status !== 'active' ||
         !channel ||
         !channel.isTextBased()
     )
@@ -377,32 +411,22 @@ export async function updateEntryCount(uuid: string) {
     } catch {
         return false;
     }
-    const ended = g.status !== 'active';
-    await message.edit({
-        flags: MessageFlags.IsComponentsV2,
-        components: [
-            giveawayContainer({
-                ...g,
-                imageUrls: g.imageUrls ? JSON.parse(g.imageUrls) : null,
-                started: true,
-                entries,
-                endTime: g.endTime!,
-                ...(ended
-                    ? {
-                          ended: true,
-                          winners: db.query.giveawayParticipants
-                              .findMany({
-                                  where: eq(
-                                      giveawayParticipants.giveawayId,
-                                      uuid,
-                                  ),
-                              })
-                              .sync()
-                              .map((r) => r.userId),
-                      }
-                    : { ended: false }),
-            }),
-        ],
-    });
-    return true;
+    try {
+        await message.edit({
+            flags: MessageFlags.IsComponentsV2,
+            components: [
+                giveawayContainer({
+                    ...g,
+                    imageUrls: g.imageUrls ? JSON.parse(g.imageUrls) : null,
+                    started: true,
+                    entries,
+                    endTime: g.endTime!,
+                    ended: false,
+                }),
+            ],
+        });
+        return true;
+    } catch {
+        return false;
+    }
 }

@@ -68,7 +68,7 @@ export async function handleUnsubscribe(
         );
 
         fireAndForget(
-            serverLog(interaction.guild!, [
+            serverLog([
                 buildContainer({ text: '## Trigger Deleted' })
                     .addTextDisplayComponents(
                         buildTextDisplay(

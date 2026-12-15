@@ -85,7 +85,7 @@ async function runGiveawayAction(
     if (!kv) {
         logger.error(errorPrefix + 'There is no giveaway channel set');
         fireAndForget(
-            serverLog(guild, [
+            serverLog([
                 buildContainer({
                     text: serverLogPrefix + 'but no giveaway channel is set.',
                     color: 'error',
@@ -103,7 +103,7 @@ async function runGiveawayAction(
                 "Couldn't find giveaway channel or it isn't text based",
         );
         fireAndForget(
-            serverLog(guild, [
+            serverLog([
                 buildContainer({
                     text:
                         serverLogPrefix +
@@ -122,7 +122,7 @@ async function runGiveawayAction(
     } catch (e) {
         logger.error(errorPrefix + 'Failed to fetch announcement message: ', e);
         fireAndForget(
-            serverLog(guild, [
+            serverLog([
                 buildContainer({
                     text:
                         serverLogPrefix +
@@ -179,10 +179,16 @@ async function runGiveawayAction(
                 .where(eq(giveaways.uuid, giveaway.uuid))
                 .run();
 
-            await announcementMessage.edit({
-                flags: MessageFlags.IsComponentsV2,
-                components: [giveawayContainer(announcementBaseContent)],
-            });
+            try {
+                await announcementMessage.edit({
+                    flags: MessageFlags.IsComponentsV2,
+                    components: [giveawayContainer(announcementBaseContent)],
+                });
+            } catch (e) {
+                sendEditErrorLog(e, giveaway.title, giveaway.uuid);
+                return;
+            }
+
             logger.info(`[G] Action for ${giveaway.uuid} completed`);
             return;
         }
@@ -214,15 +220,20 @@ async function runGiveawayAction(
 
             announcementBaseContent.winners = participantIds;
 
-            await announcementMessage.edit({
-                flags: MessageFlags.IsComponentsV2,
-                components: [giveawayContainer(announcementBaseContent)],
-            });
+            try {
+                await announcementMessage.edit({
+                    flags: MessageFlags.IsComponentsV2,
+                    components: [giveawayContainer(announcementBaseContent)],
+                });
+            } catch (e) {
+                sendEditErrorLog(e, giveaway.title, giveaway.uuid);
+                return;
+            }
 
             await channel.send({
                 flags: MessageFlags.IsComponentsV2,
                 components: [
-                    winnersMessage({ ...giveaway }, participantIds, 0, true),
+                    winnersMessage({ ...giveaway }, participantIds, [], true),
                 ],
                 reply: {
                     messageReference: giveaway.announcementMessageId!,
@@ -242,16 +253,19 @@ async function runGiveawayAction(
 
         announcementBaseContent.winners = winnerIds;
 
-        await announcementMessage.edit({
-            flags: MessageFlags.IsComponentsV2,
-            components: [giveawayContainer(announcementBaseContent)],
-        });
+        try {
+            await announcementMessage.edit({
+                flags: MessageFlags.IsComponentsV2,
+                components: [giveawayContainer(announcementBaseContent)],
+            });
+        } catch (e) {
+            sendEditErrorLog(e, giveaway.title, giveaway.uuid);
+            return;
+        }
 
         const wMessage = await channel.send({
             flags: MessageFlags.IsComponentsV2,
-            components: [
-                winnersMessage({ ...giveaway }, winnerIds, winnerIds.length),
-            ],
+            components: [winnersMessage({ ...giveaway }, winnerIds, winnerIds)],
             reply: {
                 messageReference: giveaway.announcementMessageId!,
                 failIfNotExists: true,
@@ -284,4 +298,19 @@ async function runGiveawayAction(
     } else {
         // TODO: Implement once /giveaway reroll is implemented, since this can share the function
     }
+}
+
+function sendEditErrorLog(e: unknown, name: string, uuid: string) {
+    logger.error(
+        `Something went wrong trying to edit the announcement for ${name} (${uuid})`,
+        e,
+    );
+    fireAndForget(
+        serverLog([
+            buildContainer({
+                text: `Something went wrong trying to edit the announcement for the giveaway **${name}**. Was it deleted? Either way, stuff's broken`,
+                color: 'error',
+            }),
+        ]),
+    );
 }

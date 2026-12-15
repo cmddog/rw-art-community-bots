@@ -55,7 +55,7 @@ export async function execute(member: GuildMember) {
         );
 
         fireAndForget(
-            serverLog(member.guild, [
+            serverLog([
                 buildContainer({ text: '### Trigger Deleted' })
                     .addTextDisplayComponents(
                         buildTextDisplay(
