@@ -122,6 +122,10 @@ export function giveawayContainer(data: GiveawayMessageData): ContainerBuilder {
     return container;
 }
 
+export async function updateAnnouncement() {
+
+}
+
 export function winnersMessage(
     data: WinnersMessageData,
     winnerIds: string[],

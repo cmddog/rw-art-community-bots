@@ -14,6 +14,7 @@ import { handleList } from './handleList.js';
 import { db } from '../../db/client.js';
 import { and, eq, like, or } from 'drizzle-orm';
 import { giveaways } from '../../db/schema.js';
+import { handleReroll } from './handleReroll.js';
 
 const titleOption = new SlashCommandStringOption()
     .setName('title')
@@ -125,7 +126,7 @@ export const data = new SlashCommandBuilder()
         s
             .setName('reroll')
             .setDescription(
-                'Rerolls all (unclaimed) winners of a giveaway or only the specified users',
+                'Rerolls all winners of a giveaway or only the specified users',
             )
             .addStringOption((o) =>
                 o
@@ -165,6 +166,7 @@ const handlers: Record<
     edit: handleEdit,
     delete: handleDelete,
     list: handleList,
+    reroll: handleReroll,
 };
 
 export async function execute(
