@@ -34,7 +34,7 @@ export const data = new SlashCommandBuilder()
                     .setName('new-name')
                     .setDescription('The new name of the trigger')
                     .setMinLength(3)
-                    .setMaxLength(20),
+                    .setMaxLength(40),
             )
             .addStringOption((o) =>
                 o

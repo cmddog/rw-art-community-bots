@@ -1,10 +1,7 @@
 import {
     type AutocompleteInteraction,
-    ChannelType,
     type ChatInputCommandInteraction,
     type Guild,
-    MessageFlags,
-    PermissionFlagsBits,
     SeparatorBuilder,
     SlashCommandBuilder,
 } from 'discord.js';
@@ -40,7 +37,7 @@ export const data = new SlashCommandBuilder()
                     .setName('name')
                     .setDescription('The name of the trigger. (e.g. Spiders)')
                     .setMinLength(3)
-                    .setMaxLength(20)
+                    .setMaxLength(40)
                     .setAutocomplete(true)
                     .setRequired(true),
             )
