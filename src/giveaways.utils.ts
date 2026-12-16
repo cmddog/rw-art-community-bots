@@ -122,10 +122,6 @@ export function giveawayContainer(data: GiveawayMessageData): ContainerBuilder {
     return container;
 }
 
-export async function updateAnnouncement() {
-
-}
-
 export function winnersMessage(
     data: WinnersMessageData,
     winnerIds: string[],
@@ -133,17 +129,19 @@ export function winnersMessage(
     fewerOrEqualEntries: boolean = false,
 ): ContainerBuilder {
     const completed = fewerOrEqualEntries || pendingIds.length === 0;
-    const container = new ContainerBuilder().addSectionComponents(
+    const container = buildContainer({ color: 'primary' }).addSectionComponents(
         new SectionBuilder()
             .addTextDisplayComponents(
                 buildTextDisplay(
-                    `The Giveaway **${data.title}** has concluded and the winner${winnerIds.length === 1 ? ' is' : 's are'}: ` +
+                    `The giveaway **${data.title}** has concluded and the winner${winnerIds.length === 1 ? ' is' : 's are'}:${winnerIds.length > 1 ? '\n' : ' '}` +
                         winnerIds.map((id) => `<@${id}>`).join(' ') +
                         (fewerOrEqualEntries
                             ? '\nThere were fewer entries than possible winners, so everyone wins!'
                             : completed
                               ? ''
-                              : `\n-# They must click Claim within 24 hours or be rerolled automatically\n-# Pending: ${pendingIds.map((id) => `<@${id}>`).join(' ')}`),
+                              : winnerIds.length === 1
+                                ? '\n-# They must claim within 24h or be rerolled automatically'
+                                : `\n-# Pending (auto rerolling in 24h):\n-# ${pendingIds.map((id) => `<@${id}>`).join(' ')}`),
                 ),
             )
             .setButtonAccessory(
@@ -169,7 +167,6 @@ export function winnersMessage(
 
 export async function updateWinnersMessage(
     uuid: string,
-    data: WinnersMessageData,
     winnerIds: string[],
     pending: string[],
 ) {
@@ -186,7 +183,12 @@ export async function updateWinnersMessage(
     try {
         await message.edit({
             flags: MessageFlags.IsComponentsV2,
-            components: [winnersMessage(data, winnerIds, pending)],
+            components: [
+                winnersMessage({ ...g }, winnerIds, pending),
+                ...(g.rerolled
+                    ? [buildTextDisplay('*This giveaway was rerolled*')]
+                    : []),
+            ],
         });
         return true;
     } catch (e) {

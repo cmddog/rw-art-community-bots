@@ -5,7 +5,7 @@ import {
     type RepliableInteraction,
 } from 'discord.js';
 import { db } from '../../db/client.js';
-import { and, eq, inArray, or } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, or } from 'drizzle-orm';
 import { giveawayParticipants, giveaways } from '../../db/schema.js';
 import {
     containerDisplay,
@@ -143,7 +143,7 @@ export async function handleReroll(
     ) {
         const confirmed = await showConfirmContainer(
             activeInteraction,
-            'One or more of the users to be rerolled have already claimed their win. Are you sure you want to re-roll them?',
+            'One or more of the users to be rerolled have already claimed their win. Are you sure you want to reroll them?',
             true,
         );
         if (!confirmed) return;
@@ -202,7 +202,11 @@ export async function handleReroll(
                     eq(giveawayParticipants.giveawayId, uuid),
                     or(
                         inArray(giveawayParticipants.userId, newWinnerIds),
-                        eq(giveawayParticipants.claimed, false), // Reset auto-reroll timer for unclaimed winners regardless, for simplicity
+                        and(
+                            // Reset auto-reroll timer for unclaimed winners regardless, for simplicity
+                            isNotNull(giveawayParticipants.wonAt),
+                            eq(giveawayParticipants.claimed, false),
+                        ),
                     ),
                 ),
             )
@@ -219,7 +223,7 @@ export async function handleReroll(
             .run();
 
         tx.update(giveaways)
-            .set({ fullyCompletedTime: null, status: 'ending' }) // Trusts the fact that you can only reroll giveaways that didn't skip ending and already have a winnersMessageId
+            .set({ fullyCompletedTime: null, status: 'ending', rerolled: true }) // Trusts the fact that you can only reroll giveaways that didn't skip ending and already have a winnersMessageId
             .where(eq(giveaways.uuid, g.uuid))
             .run();
 
@@ -267,7 +271,6 @@ export async function handleReroll(
     // Immediately edit all winners in after
     await updateWinnersMessage(
         uuid,
-        { ...g },
         updatedWinners.map((w) => w.userId),
         pendingIds,
     );
@@ -314,7 +317,7 @@ export async function handleReroll(
     logger.info(`[G] ${uuid} rerolled successfully`);
     return activeInteraction.editReply(
         containerDisplay({
-            text: 'The giveaway was successfully rerolled',
+            text: `The giveaway **${g.title}** was successfully rerolled\n-# Rerolled by <@${activeInteraction.user.id}>`,
             color: 'primary',
         }),
     );

@@ -57,6 +57,7 @@ export const giveaways = sqliteTable(
         announcementMessageUrl: text(),
         winnersMessageId: text(),
         fullyCompletedTime: integer(),
+        rerolled: integer({ mode: 'boolean' }).notNull().default(false),
     },
     (table) => [
         check(

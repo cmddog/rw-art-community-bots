@@ -28,8 +28,10 @@ CREATE TABLE `giveaways` (
 	`announcementMessageUrl` text,
 	`winnersMessageId` text,
 	`fullyCompletedTime` integer,
+	`rerolled` integer DEFAULT false NOT NULL,
 	CONSTRAINT "valid_giveaway_status" CHECK("giveaways"."status" IN ('pending', 'active', 'ending', 'completed')),
 	CONSTRAINT "started_requires_announcement_start_time_end_time" CHECK("giveaways"."status" NOT IN ('active', 'ending', 'completed') OR ("giveaways"."announcementMessageId" IS NOT NULL AND "giveaways"."announcementMessageUrl" IS NOT NULL AND "giveaways"."startTime" IS NOT NULL AND "giveaways"."endTime" IS NOT NULL)),
+	CONSTRAINT "ending_requires_winners" CHECK("giveaways"."status" <> 'ending' OR "giveaways"."winnersMessageId" IS NOT NULL),
 	CONSTRAINT "completed_requires_time" CHECK("giveaways"."status" <> 'completed' OR "giveaways"."fullyCompletedTime" IS NOT NULL),
 	CONSTRAINT "title_description_images_must_not_be_empty" CHECK(trim("giveaways"."title") <> '' AND trim("giveaways"."description") <> '' AND trim("giveaways"."imageUrls") <> '')
 );

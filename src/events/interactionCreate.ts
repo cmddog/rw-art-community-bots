@@ -303,7 +303,6 @@ async function handleGiveawayButton(interaction: ButtonInteraction) {
             if (
                 !(await updateWinnersMessage(
                     uuid,
-                    { ...giveaway },
                     winners.map((w) => w.userId),
                     pendingIds,
                 ))
