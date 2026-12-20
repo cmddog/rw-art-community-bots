@@ -31,7 +31,7 @@ import {
     uniqueNamesGenerator,
 } from 'unique-names-generator';
 import { logger } from './logger.js';
-import { randomUUIDv7 } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { guild } from './discordClient.js';
 
 export function isCommand(value: unknown): value is Command {
@@ -195,7 +195,7 @@ export async function showConfirmContainer(
     content: string,
     ephemeral: boolean = true,
 ): Promise<ButtonInteraction | undefined> {
-    const uuid = randomUUIDv7();
+    const uuid = randomUUID();
     const messageContent = (
         confirmed: boolean = false,
     ): PartialMessageOptions => {

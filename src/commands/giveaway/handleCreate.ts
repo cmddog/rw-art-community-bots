@@ -3,7 +3,7 @@ import {
     MessageFlags,
     ModalSubmitInteraction,
 } from 'discord.js';
-import { randomUUIDv7 } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { db } from '../../db/client.js';
 import { giveaways } from '../../db/schema.js';
 import { buildContainer, containerDisplay, reply } from '../../utils.js';
@@ -31,7 +31,7 @@ export async function handleCreate(
     };
 
     const creatorId = interaction.user.id;
-    const uuid = randomUUIDv7();
+    const uuid = randomUUID();
     let activeInteraction:
         ChatInputCommandInteraction | ModalSubmitInteraction = interaction;
 
