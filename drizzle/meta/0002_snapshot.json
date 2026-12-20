@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "40fdb65b-7a93-4188-aa9d-e421f2886465",
+  "id": "192710a7-f8a4-4f87-85b0-3cc520b37b16",
   "prevId": "61973c2f-0a10-4a84-b73e-353ffe2fb623",
   "tables": {
     "giveaway_participants": {
@@ -21,12 +21,13 @@
           "notNull": true,
           "autoincrement": false
         },
-        "won_at": {
-          "name": "won_at",
+        "won": {
+          "name": "won",
           "type": "integer",
           "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
         },
         "claimed": {
           "name": "claimed",
@@ -55,7 +56,12 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "checkConstraints": {}
+      "checkConstraints": {
+        "cannot_claim_without_win": {
+          "name": "cannot_claim_without_win",
+          "value": "\"giveaway_participants\".\"claimed\" = false OR \"giveaway_participants\".\"won\" = true"
+        }
+      }
     },
     "giveaway_ping_roles": {
       "name": "giveaway_ping_roles",
@@ -197,6 +203,13 @@
           "notNull": false,
           "autoincrement": false
         },
+        "winnersPickedTime": {
+          "name": "winnersPickedTime",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "rerolled": {
           "name": "rerolled",
           "type": "integer",
@@ -219,9 +232,9 @@
           "name": "started_requires_announcement_start_time_end_time",
           "value": "\"giveaways\".\"status\" NOT IN ('active', 'ending', 'completed') OR (\"giveaways\".\"announcementMessageId\" IS NOT NULL AND \"giveaways\".\"announcementMessageUrl\" IS NOT NULL AND \"giveaways\".\"startTime\" IS NOT NULL AND \"giveaways\".\"endTime\" IS NOT NULL)"
         },
-        "ending_requires_winners": {
-          "name": "ending_requires_winners",
-          "value": "\"giveaways\".\"status\" <> 'ending' OR \"giveaways\".\"winnersMessageId\" IS NOT NULL"
+        "ending_requires_winners_and_time": {
+          "name": "ending_requires_winners_and_time",
+          "value": "\"giveaways\".\"status\" <> 'ending' OR (\"giveaways\".\"winnersMessageId\" IS NOT NULL AND \"giveaways\".\"winnersPickedTime\" IS NOT NULL)"
         },
         "completed_requires_time": {
           "name": "completed_requires_time",

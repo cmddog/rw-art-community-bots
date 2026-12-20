@@ -1,13 +1,15 @@
 import { Client, Collection, GatewayIntentBits } from 'discord.js';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { isCommand } from './utils.js';
+import { daysToMillis, isCommand } from './utils.js';
 import * as path from 'node:path';
 import * as fs from 'node:fs';
 import { db } from './db/client.js';
 import { eq } from 'drizzle-orm';
-import { keyValue } from './db/schema.js';
+import { giveaways, keyValue } from './db/schema.js';
 import { logger } from './logger.js';
 import { setGuild } from './discordClient.js';
+import { scheduleGiveawayAction } from './giveawayActionHandler.js';
+import { setInterval } from 'node:timers';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -134,3 +136,47 @@ if (statusKv)
         ],
         status: 'online',
     });
+
+logger.info('Rescheduling giveaway actions...');
+let gScheduled = 0;
+let gCount: number;
+const gs = db.query.giveaways.findMany().sync();
+gCount = gs.length;
+gs.forEach((g) => {
+    switch (g.status) {
+        case 'active':
+            scheduleGiveawayAction(g.uuid, g.endTime!);
+            gScheduled++;
+            break;
+        case 'ending':
+            scheduleGiveawayAction(
+                g.uuid,
+                g.winnersPickedTime! + daysToMillis(1),
+            );
+            gScheduled++;
+    }
+});
+logger.info(`Scheduled actions for ${gScheduled} of ${gCount} giveaways`);
+
+logger.info('Scheduling giveaway pruning interval...');
+const pruneGiveaways = () => {
+    const gs = db.query.giveaways.findMany().sync();
+    let pruned = 0;
+    gs.forEach((g) => {
+        switch (g.status) {
+            case 'pending':
+                if (g.creationTime + daysToMillis(14) < Date.now())
+                    db.delete(giveaways).where(eq(giveaways.uuid, g.uuid));
+                pruned++;
+                break;
+            case 'completed':
+                if (g.fullyCompletedTime! + daysToMillis(14) < Date.now())
+                    db.delete(giveaways).where(eq(giveaways.uuid, g.uuid));
+                pruned++;
+        }
+    });
+    logger.info(`Pruned ${pruned} giveaways`);
+};
+pruneGiveaways();
+setInterval(pruneGiveaways, 1000 * 60 * 60);
+logger.info('index.ts done!');

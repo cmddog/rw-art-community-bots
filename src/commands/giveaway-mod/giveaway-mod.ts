@@ -1,23 +1,45 @@
 import {
+    type AutocompleteInteraction,
     ChannelType,
     type ChatInputCommandInteraction,
     MessageFlags,
     PermissionFlagsBits,
     SlashCommandBuilder,
 } from 'discord.js';
-import { containerDisplay, verifyChannelSendPermission } from '../../utils.js';
+import {
+    buildContainer,
+    containerDisplay,
+    fetchKvChannelOrNull,
+    fireAndForget,
+    reply,
+    serverLog,
+    verifyChannelSendPermission,
+} from '../../utils.js';
 import { db } from '../../db/client.js';
-import { giveawayPingRoles, keyValue } from '../../db/schema.js';
-import { eq } from 'drizzle-orm';
+import {
+    giveawayParticipants,
+    giveawayPingRoles,
+    giveaways,
+    keyValue,
+} from '../../db/schema.js';
+import { and, eq } from 'drizzle-orm';
 import { logger } from '../../logger.js';
+import { giveawayAutocomplete } from '../giveaway/giveaway.js';
+import {
+    cancelScheduledAction,
+    scheduleGiveawayAction,
+} from '../../giveawayActionHandler.js';
+import {
+    getEntries,
+    giveawayContainer,
+    updateWinnersMessage,
+} from '../../giveaways.utils.js';
 
 export const data = new SlashCommandBuilder()
     .setName('giveaway-mod')
     .setDescription('Moderator only commands for giveaways')
     .setDefaultMemberPermissions(
-        PermissionFlagsBits.ManageChannels |
-            PermissionFlagsBits.ManageRoles |
-            PermissionFlagsBits.ManageGuild,
+        PermissionFlagsBits.ManageChannels | PermissionFlagsBits.ManageRoles,
     )
     .addSubcommand((s) =>
         s
@@ -43,14 +65,46 @@ export const data = new SlashCommandBuilder()
                     )
                     .setRequired(true),
             ),
+    )
+    .addSubcommand((s) =>
+        s
+            .setName('end')
+            .setDescription(
+                'Ends a giveaway immediately, going through the normal ending logic',
+            )
+            .addStringOption((o) =>
+                o
+                    .setName('uuid')
+                    .setDescription("The giveaway's uuid")
+                    .setAutocomplete(true)
+                    .setRequired(true),
+            ),
+    )
+    .addSubcommand((s) =>
+        s
+            .setName('force-complete')
+            .setDescription(
+                "Immediately mark a giveaway as completed. If it's still active this won't pick winners",
+            )
+            .addStringOption((o) =>
+                o
+                    .setName('uuid')
+                    .setDescription("The giveaway's uuid")
+                    .setAutocomplete(true)
+                    .setRequired(true),
+            ),
     );
 
 export async function execute(interaction: ChatInputCommandInteraction) {
     switch (interaction.options.getSubcommand(true)) {
         case 'set-giveaway-channel':
-            return setGiveawayChannel(interaction);
+            return setChannel(interaction);
         case 'toggle-giveaway-role':
-            return toggleGiveawayRole(interaction);
+            return toggleRole(interaction);
+        case 'end':
+            return end(interaction);
+        case 'force-complete':
+            return forceComplete(interaction);
         default: {
             console.error(
                 `giveaway-mod ran with unknown subcommand: `,
@@ -66,7 +120,11 @@ export async function execute(interaction: ChatInputCommandInteraction) {
     }
 }
 
-async function setGiveawayChannel(interaction: ChatInputCommandInteraction) {
+export async function autocomplete(interaction: AutocompleteInteraction) {
+    return giveawayAutocomplete(interaction);
+}
+
+async function setChannel(interaction: ChatInputCommandInteraction) {
     const channel = interaction.options.getChannel('channel', true, [
         ChannelType.GuildText,
     ]);
@@ -91,7 +149,7 @@ async function setGiveawayChannel(interaction: ChatInputCommandInteraction) {
     );
 }
 
-async function toggleGiveawayRole(interaction: ChatInputCommandInteraction) {
+async function toggleRole(interaction: ChatInputCommandInteraction) {
     const role = interaction.options.getRole('role', true);
 
     const added = db.transaction((tx) => {
@@ -116,6 +174,157 @@ async function toggleGiveawayRole(interaction: ChatInputCommandInteraction) {
             text: added
                 ? `${role} can now be pinged for giveaways`
                 : `${role} can no longer be pinged for giveaways`,
+            color: 'primary',
+        }),
+    );
+}
+
+async function end(interaction: ChatInputCommandInteraction) {
+    const g = db.query.giveaways
+        .findFirst({
+            where: eq(
+                giveaways.uuid,
+                interaction.options.getString('uuid', true),
+            ),
+        })
+        .sync();
+    if (!g) {
+        return reply(
+            interaction,
+            containerDisplay({
+                text: "That giveaway doesn't exist",
+                color: 'error',
+            }),
+        );
+    }
+    if (g.status !== 'active') {
+        return reply(
+            interaction,
+            containerDisplay({
+                text: "That giveaway isn't active, so it can't be ended",
+                color: 'error',
+            }),
+        );
+    }
+
+    const now = Date.now();
+    db.update(giveaways)
+        .set({ endTime: now })
+        .where(eq(giveaways.uuid, g.uuid))
+        .run();
+    scheduleGiveawayAction(g.uuid, now);
+
+    fireAndForget(
+        serverLog([
+            buildContainer({
+                text: `Giveaway **${g.title}** ended prematurely by <@${interaction.user.id}>`,
+            }),
+        ]),
+    );
+    return interaction.reply(
+        containerDisplay({
+            text: `Ending giveaway **${g.title}**`,
+            color: 'primary',
+        }),
+    );
+}
+
+async function forceComplete(interaction: ChatInputCommandInteraction) {
+    const g = db.query.giveaways
+        .findFirst({
+            where: eq(
+                giveaways.uuid,
+                interaction.options.getString('uuid', true),
+            ),
+        })
+        .sync();
+    if (!g) {
+        return reply(
+            interaction,
+            containerDisplay({
+                text: "That giveaway doesn't exist",
+                color: 'error',
+            }),
+        );
+    }
+    if (g.status === 'completed' || g.status === 'pending') {
+        return reply(
+            interaction,
+            containerDisplay({
+                text: 'That giveaway is already completed or still pending',
+            }),
+        );
+    }
+
+    const wasEnding = g.status === 'ending';
+    const winnerIds = wasEnding
+        ? db.query.giveawayParticipants
+              .findMany({
+                  where: and(
+                      eq(giveawayParticipants.giveawayId, g.uuid),
+                      eq(giveawayParticipants.won, true),
+                  ),
+              })
+              .sync()
+              .map((p) => p.userId)
+        : [];
+
+    const now = Date.now();
+    db.transaction((tx) => {
+        tx.update(giveaways)
+            .set({ status: 'completed', endTime: now, fullyCompletedTime: now })
+            .where(eq(giveaways.uuid, g.uuid))
+            .run();
+
+        if (wasEnding)
+            tx.update(giveawayParticipants)
+                .set({ claimed: true })
+                .where(
+                    and(
+                        eq(giveawayParticipants.giveawayId, g.uuid),
+                        eq(giveawayParticipants.won, true),
+                    ),
+                )
+                .run();
+    });
+    cancelScheduledAction(g.uuid);
+
+    try {
+        const channel = await fetchKvChannelOrNull('giveawayChannelId');
+        if (channel?.isTextBased())
+            await (
+                await channel.messages.fetch(g.announcementMessageId ?? '-1')
+            ).edit({
+                flags: MessageFlags.IsComponentsV2,
+                components: [
+                    giveawayContainer({
+                        ...g,
+                        imageUrls: g.imageUrls ? JSON.parse(g.imageUrls) : null,
+                        started: true,
+                        ended: true,
+                        entries: getEntries(g.uuid),
+                        endTime: now,
+                        winners: winnerIds,
+                    }),
+                ],
+            });
+    } catch {}
+
+    if (wasEnding && !(await updateWinnersMessage(g.uuid, winnerIds, [])))
+        logger.error(
+            `[G] Force-completed giveaway ${g.title} (${g.uuid}), but failed to update its winners message`,
+        );
+
+    fireAndForget(
+        serverLog([
+            buildContainer({
+                text: `Giveaway **${g.title}** forcefully completed by <@${interaction.user.id}>`,
+            }),
+        ]),
+    );
+    return interaction.reply(
+        containerDisplay({
+            text: `Giveaway ${g.title} was forcefully completed`,
             color: 'primary',
         }),
     );

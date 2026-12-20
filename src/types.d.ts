@@ -1,14 +1,15 @@
-import {
-    APIRole,
-    type AutocompleteInteraction,
-    type ChatInputCommandInteraction,
+import type {
+    Attachment,
+    AutocompleteInteraction,
+    ChatInputCommandInteraction,
     Collection,
-    type InteractionEditReplyOptions,
-    type InteractionReplyOptions,
-    type MessageCreateOptions,
+    InteractionEditReplyOptions,
+    InteractionReplyOptions,
+    MessageCreateOptions,
     SlashCommandBuilder,
     Snowflake,
 } from 'discord.js';
+import type { giveaways } from './db/schema.js';
 
 declare module 'discord.js' {
     interface Client {
@@ -36,13 +37,11 @@ type PartialMessageOptions = Pick<
     'components' | 'flags'
 >;
 
-type GiveawayMessageBase = {
-    title: string;
-    description: string | undefined | null;
+type GiveawayMessageBase = Pick<
+    typeof giveaways.$inferSelect,
+    'title' | 'description' | 'creatorId' | 'numberOfWinners' | 'uuid'
+> & {
     imageUrls: string[] | undefined | null;
-    creatorId: string;
-    numberOfWinners: number;
-    uuid: string;
 };
 
 // this could probably be a bit cleaner by using GiveawayStatus but idc enough
@@ -66,22 +65,11 @@ export type GiveawayMessageData = GiveawayMessageBase &
           ))
     );
 
-export type GiveawayInput = Pick<
-    typeof giveaways.$inferInsert,
-    | 'title'
-    | 'duration'
-    | 'numberOfWinners'
-    | 'description'
-    | 'postCompletionMessage'
-> & {
+export type GiveawayInput = {
+    title?: string | null;
+    duration?: number | null;
+    numberOfWinners?: number | null;
+    description?: string | null;
+    postCompletionMessage?: string | null;
     attachments: Attachment[] | null;
 };
-
-export type WinnersMessageData = {
-    title: string;
-    uuid: string;
-    creatorId: string;
-    postCompletionMessage: string | null;
-};
-
-export type GiveawayStatus = 'pending' | 'active' | 'ending' | 'completed';

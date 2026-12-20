@@ -30,7 +30,7 @@ export async function handleList(
                 `**${g.status}** – ${g.title}` +
                 (g.status !== 'pending'
                     ? ` ([Jump](${g.announcementUrl}))`
-                    : ` (Pruning <t:${Math.floor((g.creationTime + daysToMillis(5)) / 1000)}:R>)`),
+                    : ` (Pruning <t:${Math.floor((g.creationTime + daysToMillis(14)) / 1000)}:R>)`),
         );
     } else {
         list = getRunningGiveaways();

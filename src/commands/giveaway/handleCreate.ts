@@ -19,14 +19,15 @@ export async function handleCreate(
 ): Promise<unknown> {
     const attachment = interaction.options.getAttachment('image');
     const input: GiveawayInput = {
-        title: interaction.options.getString('title')?.trim(),
+        title: interaction.options.getString('title')?.trim() ?? null,
         duration: interaction.options.getInteger('duration'),
         numberOfWinners: interaction.options.getInteger('number-of-winners'),
-        description: interaction.options.getString('description')?.trim(),
+        description:
+            interaction.options.getString('description')?.trim() ?? null,
         attachments: attachment ? [attachment] : null,
-        postCompletionMessage: interaction.options
-            .getString('post-completion-message')
-            ?.trim(),
+        postCompletionMessage:
+            interaction.options.getString('post-completion-message')?.trim() ??
+            null,
     };
 
     const creatorId = interaction.user.id;
@@ -59,9 +60,9 @@ export async function handleCreate(
     db.insert(giveaways)
         .values({
             uuid,
-            title: input.title,
-            duration: input.duration,
-            numberOfWinners: input.numberOfWinners,
+            title: input.title!,
+            duration: input.duration!,
+            numberOfWinners: input.numberOfWinners!,
             description: input.description,
             imageUrls: attachmentURLs ? JSON.stringify(attachmentURLs) : null,
             postCompletionMessage: input.postCompletionMessage,
@@ -75,15 +76,15 @@ export async function handleCreate(
     );
 
     const giveaway = giveawayContainer({
-        title: input.title,
+        title: input.title!,
         description: input.description ?? null,
         imageUrls: attachmentURLs,
         creatorId,
-        numberOfWinners: input.numberOfWinners,
+        numberOfWinners: input.numberOfWinners!,
         uuid,
         started: false,
         ended: false,
-        duration: input.duration,
+        duration: input.duration!,
     });
 
     return reply(activeInteraction, {

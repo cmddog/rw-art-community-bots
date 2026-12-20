@@ -20,8 +20,9 @@ import { handleStart } from '../commands/giveaway/handleStart.js';
 import { logger } from '../logger.js';
 import { db } from '../db/client.js';
 import { giveawayParticipants, giveaways } from '../db/schema.js';
-import { and, eq, isNotNull } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { updateEntryCount, updateWinnersMessage } from '../giveaways.utils.js';
+import { cancelScheduledAction } from '../giveawayActionHandler.js';
 
 export const name = Events.InteractionCreate;
 
@@ -237,7 +238,7 @@ async function handleGiveawayButton(interaction: ButtonInteraction) {
                 .findMany({
                     where: and(
                         eq(giveawayParticipants.giveawayId, uuid),
-                        isNotNull(giveawayParticipants.wonAt),
+                        eq(giveawayParticipants.won, true),
                     ),
                 })
                 .sync();
@@ -281,7 +282,7 @@ async function handleGiveawayButton(interaction: ButtonInteraction) {
                     .findMany({
                         where: and(
                             eq(giveawayParticipants.giveawayId, uuid),
-                            isNotNull(giveawayParticipants.wonAt),
+                            eq(giveawayParticipants.won, true),
                         ),
                     })
                     .sync();
@@ -297,8 +298,9 @@ async function handleGiveawayButton(interaction: ButtonInteraction) {
                         .where(eq(giveaways.uuid, uuid))
                         .run();
                 }
-                return true;
             });
+
+            if (pendingIds.length === 0) cancelScheduledAction(uuid);
 
             if (
                 !(await updateWinnersMessage(

@@ -10,7 +10,7 @@ import {
 } from 'discord.js';
 import type { GiveawayInput } from '../../types.js';
 import { db } from '../../db/client.js';
-import { and, eq, isNotNull } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { giveawayParticipants, giveaways, keyValue } from '../../db/schema.js';
 import {
     buildContainer,
@@ -158,7 +158,7 @@ export async function handleEdit(
 
     const { attachments, ...fields } = input;
 
-    const values: Partial<typeof giveaways.$inferInsert> = {
+    const values = {
         ...fields,
         ...(fields.duration &&
             giveaway.status !== 'pending' && {
@@ -171,7 +171,7 @@ export async function handleEdit(
 
     const updates = Object.fromEntries(
         Object.entries(values).filter(([, value]) => value != null),
-    ) as Partial<typeof values>;
+    ) as Partial<typeof giveaways.$inferInsert>;
 
     db.update(giveaways).set(updates).where(eq(giveaways.uuid, uuid)).run();
 
@@ -245,7 +245,7 @@ export async function handleEdit(
                 .where(
                     and(
                         eq(giveawayParticipants.giveawayId, giveaway.uuid),
-                        isNotNull(giveawayParticipants.wonAt),
+                        eq(giveawayParticipants.won, true),
                     ),
                 )
                 .all()

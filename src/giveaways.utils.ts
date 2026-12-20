@@ -1,8 +1,4 @@
-import type {
-    GiveawayInput,
-    GiveawayMessageData,
-    WinnersMessageData,
-} from './types.js';
+import type { GiveawayInput, GiveawayMessageData } from './types.js';
 import {
     ActionRowBuilder,
     ButtonBuilder,
@@ -123,7 +119,14 @@ export function giveawayContainer(data: GiveawayMessageData): ContainerBuilder {
 }
 
 export function winnersMessage(
-    data: WinnersMessageData,
+    data: Pick<
+        typeof giveaways.$inferSelect,
+        | 'title'
+        | 'uuid'
+        | 'creatorId'
+        | 'postCompletionMessage'
+        | 'winnersPickedTime'
+    >,
     winnerIds: string[],
     pendingIds: string[],
     fewerOrEqualEntries: boolean = false,
@@ -140,7 +143,7 @@ export function winnersMessage(
                             : completed
                               ? ''
                               : winnerIds.length === 1
-                                ? '\n-# They must claim within 24h or be rerolled automatically'
+                                ? `\n-# They must claim ${data.winnersPickedTime ? `<t:${data.winnersPickedTime}:R>` : 'in 24h'} or be rerolled automatically`
                                 : `\n-# Pending (auto rerolling in 24h):\n-# ${pendingIds.map((id) => `<@${id}>`).join(' ')}`),
                 ),
             )
@@ -313,6 +316,9 @@ export async function handleGiveawayModal(
                 i.customId === modalId && i.user.id === interaction.user.id,
         });
 
+        const numberOfWinners =
+            +modalInteraction.fields.getTextInputValue('numberOfWinners');
+
         Object.assign(input, {
             title:
                 modalInteraction.fields.getTextInputValue('title').trim() ||
@@ -321,8 +327,7 @@ export async function handleGiveawayModal(
                 +modalInteraction.fields.getStringSelectValues(
                     'duration',
                 )[0]! || null,
-            numberOfWinners:
-                +modalInteraction.fields.getTextInputValue('numberOfWinners'),
+            numberOfWinners,
             description:
                 modalInteraction.fields
                     .getTextInputValue('description')
@@ -333,8 +338,7 @@ export async function handleGiveawayModal(
                     ?.map((a) => a) ?? null,
         });
 
-        const invalid =
-            isNaN(input.numberOfWinners) || input.numberOfWinners < 1;
+        const invalid = isNaN(numberOfWinners) || numberOfWinners < 1;
         if (invalid) {
             if (allOptional) input.numberOfWinners = null;
             else

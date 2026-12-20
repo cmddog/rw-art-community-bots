@@ -5,8 +5,16 @@ import {
     sqliteTable,
     text,
 } from 'drizzle-orm/sqlite-core';
-import type { GiveawayStatus } from '../types.js';
 import { sql } from 'drizzle-orm';
+
+export const GIVEAWAY_STATUSES = [
+    'pending',
+    'active',
+    'ending',
+    'completed',
+] as const;
+
+export type GiveawayStatus = (typeof GIVEAWAY_STATUSES)[number];
 
 export const triggers = sqliteTable('triggers', {
     name: text().primaryKey(),
@@ -57,20 +65,21 @@ export const giveaways = sqliteTable(
         announcementMessageUrl: text(),
         winnersMessageId: text(),
         fullyCompletedTime: integer(),
+        winnersPickedTime: integer(),
         rerolled: integer({ mode: 'boolean' }).notNull().default(false),
     },
     (table) => [
         check(
             'valid_giveaway_status',
-            sql`${table.status} IN ('pending', 'active', 'ending', 'completed')`,
+            sql`${table.status} IN (${sql.raw(GIVEAWAY_STATUSES.map((status) => `'${status}'`).join(', '))})`,
         ),
         check(
             'started_requires_announcement_start_time_end_time',
             sql`${table.status} NOT IN ('active', 'ending', 'completed') OR (${table.announcementMessageId} IS NOT NULL AND ${table.announcementMessageUrl} IS NOT NULL AND ${table.startTime} IS NOT NULL AND ${table.endTime} IS NOT NULL)`,
         ),
         check(
-            'ending_requires_winners',
-            sql`${table.status} <> 'ending' OR ${table.winnersMessageId} IS NOT NULL`,
+            'ending_requires_winners_and_time',
+            sql`${table.status} <> 'ending' OR (${table.winnersMessageId} IS NOT NULL AND ${table.winnersPickedTime} IS NOT NULL)`,
         ),
         check(
             'completed_requires_time',
@@ -83,17 +92,26 @@ export const giveaways = sqliteTable(
     ],
 );
 
-export const giveawayParticipants = sqliteTable('giveaway_participants', {
-    giveawayId: text('giveaway_id')
-        .notNull()
-        .references(() => giveaways.uuid, {
-            onDelete: 'cascade',
-            onUpdate: 'cascade',
-        }),
-    userId: text('user_id').notNull(),
-    wonAt: integer('won_at'),
-    claimed: integer({ mode: 'boolean' }).default(false).notNull(),
-});
+export const giveawayParticipants = sqliteTable(
+    'giveaway_participants',
+    {
+        giveawayId: text('giveaway_id')
+            .notNull()
+            .references(() => giveaways.uuid, {
+                onDelete: 'cascade',
+                onUpdate: 'cascade',
+            }),
+        userId: text('user_id').notNull(),
+        won: integer({ mode: 'boolean' }).default(false).notNull(),
+        claimed: integer({ mode: 'boolean' }).default(false).notNull(),
+    },
+    (table) => [
+        check(
+            'cannot_claim_without_win',
+            sql`${table.claimed} = false OR ${table.won} = true`,
+        ),
+    ],
+);
 
 export const giveawayPingRoles = sqliteTable('giveaway_ping_roles', {
     roleId: text().primaryKey(),

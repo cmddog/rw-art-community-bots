@@ -1,6 +1,7 @@
 import {
     type AutocompleteInteraction,
     ChatInputCommandInteraction,
+    PermissionFlagsBits,
     SlashCommandAttachmentOption,
     SlashCommandBuilder,
     SlashCommandIntegerOption,
@@ -155,7 +156,8 @@ export const data = new SlashCommandBuilder()
                         'Whether it should only list your giveaways (will also list unstarted)',
                     ),
             ),
-    );
+    )
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages); // TODO for testing purposes, remove when done
 
 const handlers: Record<
     string,
@@ -178,21 +180,41 @@ export async function execute(
 export async function autocomplete(
     interaction: AutocompleteInteraction,
 ): Promise<void> {
+    return giveawayAutocomplete(interaction);
+}
+
+export async function giveawayAutocomplete(
+    interaction: AutocompleteInteraction,
+): Promise<void> {
     const focused = interaction.options.getFocused();
     const userId = interaction.user.id;
-    return interaction.respond(
-        db.query.giveaways
-            .findMany({
-                where: and(
-                    or(
-                        like(giveaways.uuid, `%${focused}%`),
-                        like(giveaways.title, `%${focused}%`),
-                    ),
-                    eq(giveaways.creatorId, userId),
+    const isMod =
+        interaction.memberPermissions?.has(
+            PermissionFlagsBits.ManageMessages,
+        ) ?? false;
+
+    const matches = db.query.giveaways
+        .findMany({
+            where: and(
+                or(
+                    like(giveaways.uuid, `%${focused}%`),
+                    like(giveaways.title, `%${focused}%`),
                 ),
-            })
-            .sync()
-            .map((r) => ({ name: r.title, value: r.uuid }))
-            .slice(0, 100),
+                isMod ? undefined : eq(giveaways.creatorId, userId),
+            ),
+        })
+        .sync();
+
+    const own = matches.filter((g) => g.creatorId === userId);
+    const others = matches.filter((g) => g.creatorId !== userId);
+
+    return interaction.respond(
+        [...own, ...others].slice(0, 25).map((g) => ({
+            name:
+                g.creatorId === userId
+                    ? g.title
+                    : `${g.title} (creator: ${g.creatorId})`,
+            value: g.uuid,
+        })),
     );
 }

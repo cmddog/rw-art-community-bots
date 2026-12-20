@@ -3,6 +3,7 @@ import { logger } from './logger.js';
 import {
     buildContainer,
     daysToMillis,
+    fetchKvChannelOrNull,
     fireAndForget,
     round,
     serverLog,
@@ -12,8 +13,16 @@ import { db } from './db/client.js';
 import { and, eq, inArray } from 'drizzle-orm';
 import { giveawayParticipants, giveaways, keyValue } from './db/schema.js';
 import { guild } from './discordClient.js';
-import { type Message, MessageFlags } from 'discord.js';
-import { giveawayContainer, winnersMessage } from './giveaways.utils.js';
+import {
+    type GuildTextBasedChannel,
+    type Message,
+    MessageFlags,
+} from 'discord.js';
+import {
+    giveawayContainer,
+    updateWinnersMessage,
+    winnersMessage,
+} from './giveaways.utils.js';
 
 const timers = new Map<string, NodeJS.Timeout>();
 
@@ -134,12 +143,12 @@ async function runGiveawayAction(
         return;
     }
 
-    const participantIds = db.query.giveawayParticipants
+    const participants = db.query.giveawayParticipants
         .findMany({
             where: eq(giveawayParticipants.giveawayId, giveaway.uuid),
         })
-        .sync()
-        .map(({ userId }) => userId);
+        .sync();
+    const participantIds = participants.map(({ userId }) => userId);
 
     const announcementBaseContent = {
         ...giveaway,
@@ -199,23 +208,24 @@ async function runGiveawayAction(
             );
 
             db.transaction((tx) => {
+                const now = Date.now();
                 tx.update(giveaways)
                     .set({
                         status: 'completed',
-                        endTime: Date.now(),
-                        fullyCompletedTime: Date.now(),
+                        endTime: now,
+                        fullyCompletedTime: now,
+                        winnersPickedTime: now,
                     })
                     .where(eq(giveaways.uuid, giveaway.uuid))
                     .run();
 
                 tx.update(giveawayParticipants)
                     .set({
-                        wonAt: Date.now(),
+                        won: true,
                         claimed: true,
                     })
                     .where(eq(giveawayParticipants.giveawayId, giveaway.uuid))
                     .run();
-                return true;
             });
 
             announcementBaseContent.winners = participantIds;
@@ -272,18 +282,20 @@ async function runGiveawayAction(
             },
         });
 
+        const winnersPickedTime = Date.now();
         db.transaction((tx) => {
             tx.update(giveaways)
                 .set({
                     status: 'ending',
-                    endTime: Date.now(),
+                    endTime: winnersPickedTime,
                     winnersMessageId: wMessage.id,
+                    winnersPickedTime,
                 })
                 .where(eq(giveaways.uuid, giveaway.uuid))
                 .run();
 
             tx.update(giveawayParticipants)
-                .set({ wonAt: Date.now() })
+                .set({ won: true })
                 .where(
                     and(
                         eq(giveawayParticipants.giveawayId, giveaway.uuid),
@@ -291,13 +303,264 @@ async function runGiveawayAction(
                     ),
                 )
                 .run();
-            return true;
         });
 
-        scheduleGiveawayAction(giveaway.uuid, Date.now() + daysToMillis(1));
+        scheduleGiveawayAction(
+            giveaway.uuid,
+            winnersPickedTime + daysToMillis(1),
+        );
     } else {
-        // TODO: Implement once /giveaway reroll is implemented, since this can share the function
+        const unclaimedWinners = participants.filter(
+            (p) => p.won && !p.claimed,
+        );
+
+        if (unclaimedWinners.length === 0) {
+            logger.warn(
+                `[G] Scheduled to reroll giveaway ${giveaway.title} (${giveaway.uuid}), but all winners have claimed. Marking it as completed...`,
+            );
+            db.update(giveaways)
+                .set({ status: 'completed', fullyCompletedTime: Date.now() })
+                .where(eq(giveaways.uuid, giveaway.uuid))
+                .run();
+            return;
+        }
+
+        // If the claim deadline hasn't been surpassed yet, reschedule instead.
+        // This shouldn't happen, but just in case
+        if (giveaway.winnersPickedTime === null) {
+            logger.warn(
+                `[G] Giveaway ${giveaway.title} (${giveaway.uuid}) is 'ending' but has no winnersPickedTime. Rerolling immediately...`,
+            );
+        } else {
+            const rerollDeadline = giveaway.winnersPickedTime + daysToMillis(1);
+            if (Date.now() < rerollDeadline) {
+                logger.info(
+                    `[G] Scheduled to reroll giveaway ${giveaway.title} (${giveaway.uuid}), but the claim deadline (${new Date(rerollDeadline)}) has not been surpassed yet. Rescheduling...`,
+                );
+                scheduleGiveawayAction(giveaway.uuid, rerollDeadline);
+                return;
+            }
+        }
+
+        const candidateIds = participants
+            .filter((p) => !p.won)
+            .map((p) => p.userId);
+        let oldWinnerIds = unclaimedWinners.map((w) => w.userId);
+
+        if (candidateIds.length < oldWinnerIds.length) {
+            shuffleArray(oldWinnerIds);
+            oldWinnerIds = oldWinnerIds.slice(0, candidateIds.length);
+        }
+        shuffleArray(candidateIds);
+        const newWinnerIds = candidateIds.slice(0, oldWinnerIds.length);
+
+        logger.info(
+            `[G] Auto-rerolling ${newWinnerIds.length} of ${giveaway.numberOfWinners} winner(s) of the giveaway ${giveaway.title} (${giveaway.uuid})...`,
+        );
+
+        const result = await rerollGiveaway({
+            giveaway,
+            newWinnerIds,
+            oldWinnerIds,
+            channel,
+            announcementMessage,
+        });
+
+        if (!result.success) {
+            logger.error(
+                `[G] Failed to auto-reroll giveaway ${giveaway.title} (${giveaway.uuid}) (${result.reason}):`,
+                result.error,
+            );
+            fireAndForget(
+                serverLog([
+                    buildContainer({
+                        text:
+                            serverLogPrefix +
+                            `auto-rerolling failed (${result.reason})`,
+                        color: 'error',
+                    }),
+                ]),
+            );
+            return;
+        }
+
+        logger.info(`[G] Auto-rerolled ${giveaway.uuid} successfully`);
     }
+}
+
+export type RerollResult =
+    | { success: true }
+    | {
+          success: false;
+          reason: 'stale' | 'channel' | 'winners-message' | 'announcement';
+          error?: unknown;
+      };
+
+/**
+ * Shared reroll logic for the /giveaway reroll command and automatic rerolls.
+ * Updates the database, resends the winners message (only pinging the new
+ * winners and any winners who still haven't claimed), and updates the
+ * announcement. Returns a failure reason instead of replying to an
+ * interaction, since there isn't one for auto rerolls.
+ */
+export async function rerollGiveaway({
+    giveaway,
+    newWinnerIds,
+    oldWinnerIds,
+    staleCheck,
+    channel: prefetchedChannel,
+    announcementMessage: prefetchedAnnouncementMessage,
+}: {
+    giveaway: typeof giveaways.$inferSelect;
+    newWinnerIds: string[];
+    oldWinnerIds: string[];
+    staleCheck?: {
+        participants: (typeof giveawayParticipants.$inferSelect)[];
+        winners: (typeof giveawayParticipants.$inferSelect)[];
+    };
+    channel?: GuildTextBasedChannel;
+    announcementMessage?: Message;
+}): Promise<RerollResult> {
+    let stale = false;
+    const winnersPickedTime = Date.now();
+    db.transaction((tx) => {
+        if (staleCheck) {
+            // Check if values are stale. Inside transaction so it's atomic
+            const currParticipants = tx
+                .select()
+                .from(giveawayParticipants)
+                .where(eq(giveawayParticipants.giveawayId, giveaway.uuid))
+                .all();
+            const currWinners = currParticipants.filter((p) => p.won);
+            stale =
+                !tx
+                    .select({ uuid: giveaways.uuid })
+                    .from(giveaways)
+                    .where(eq(giveaways.uuid, giveaway.uuid))
+                    .get() ||
+                staleCheck.participants.length !== currParticipants.length ||
+                staleCheck.winners.length !== currWinners.length ||
+                staleCheck.winners.some(
+                    (w, i) =>
+                        currWinners[i]!.userId !== w.userId ||
+                        currWinners[i]!.claimed !== w.claimed,
+                );
+            if (stale) return;
+        }
+
+        tx.update(giveawayParticipants)
+            .set({ won: true, claimed: false })
+            .where(
+                and(
+                    eq(giveawayParticipants.giveawayId, giveaway.uuid),
+                    inArray(giveawayParticipants.userId, newWinnerIds),
+                ),
+            )
+            .run();
+
+        tx.update(giveawayParticipants)
+            .set({ won: false, claimed: false })
+            .where(
+                and(
+                    eq(giveawayParticipants.giveawayId, giveaway.uuid),
+                    inArray(giveawayParticipants.userId, oldWinnerIds),
+                ),
+            )
+            .run();
+
+        tx.update(giveaways)
+            .set({
+                fullyCompletedTime: null,
+                status: 'ending',
+                rerolled: true,
+                winnersPickedTime,
+            }) // Trusts the fact that you can only reroll giveaways that didn't skip ending and already have a winnersMessageId
+            .where(eq(giveaways.uuid, giveaway.uuid))
+            .run();
+    });
+
+    if (stale) return { success: false, reason: 'stale' };
+
+    // Schedule before touching Discord, so the giveaway can't get stuck in
+    // 'ending' without a timer if anything below fails
+    scheduleGiveawayAction(giveaway.uuid, winnersPickedTime + daysToMillis(1));
+
+    const channel =
+        prefetchedChannel ?? (await fetchKvChannelOrNull('giveawayChannelId'));
+    if (!channel || !channel.isTextBased())
+        return { success: false, reason: 'channel' };
+
+    const updatedParticipants = db.query.giveawayParticipants
+        .findMany({
+            where: eq(giveawayParticipants.giveawayId, giveaway.uuid),
+        })
+        .sync();
+    const updatedWinners = updatedParticipants.filter((p) => p.won);
+    const pendingIds = updatedWinners
+        .filter((w) => !w.claimed)
+        .map((w) => w.userId);
+
+    let message: Message;
+    try {
+        // Don't re-ping winners who weren't rerolled and had already claimed
+        message = await channel.send({
+            flags: MessageFlags.IsComponentsV2,
+            components: [
+                winnersMessage({ ...giveaway }, newWinnerIds, pendingIds),
+            ],
+            reply: {
+                messageReference: giveaway.announcementMessageId!,
+                failIfNotExists: false,
+            },
+        });
+    } catch (error) {
+        return { success: false, reason: 'winners-message', error };
+    }
+
+    db.update(giveaways)
+        .set({ winnersMessageId: message.id })
+        .where(eq(giveaways.uuid, giveaway.uuid))
+        .run();
+    // Immediately edit all winners in after
+    await updateWinnersMessage(
+        giveaway.uuid,
+        updatedWinners.map((w) => w.userId),
+        pendingIds,
+    );
+
+    try {
+        await (
+            await channel.messages.fetch(giveaway.winnersMessageId ?? '-1')
+        ).delete();
+    } catch {
+        // Just continue without deleting if it's missing for some reason
+    }
+
+    try {
+        const announcementMessage =
+            prefetchedAnnouncementMessage ??
+            (await channel.messages.fetch(giveaway.announcementMessageId!));
+        await announcementMessage.edit({
+            flags: MessageFlags.IsComponentsV2,
+            components: [
+                giveawayContainer({
+                    ...giveaway,
+                    started: true,
+                    ended: true,
+                    imageUrls: giveaway.imageUrls
+                        ? JSON.parse(giveaway.imageUrls)
+                        : null,
+                    entries: updatedParticipants.length,
+                    endTime: giveaway.endTime!,
+                    winners: updatedWinners.map((w) => w.userId),
+                }),
+            ],
+        });
+    } catch (error) {
+        return { success: false, reason: 'announcement', error };
+    }
+
+    return { success: true };
 }
 
 function sendEditErrorLog(e: unknown, name: string, uuid: string) {

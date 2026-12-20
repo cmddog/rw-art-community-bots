@@ -12,7 +12,7 @@ export async function triggerAutocomplete(
             .select({ name: triggers.name })
             .from(triggers)
             .where(like(triggers.name, `%${focused}%`))
-            .limit(100)
+            .limit(25)
             .all()
             .map((r) => ({ name: r.name, value: r.name })),
     );
