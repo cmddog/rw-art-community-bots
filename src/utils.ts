@@ -184,7 +184,7 @@ export function deferReply(interaction: RepliableInteraction) {
 }
 
 export function daysToMillis(days: number) {
-    return 1000 * /*60 * 60 **/ 24 * days; // TODO for testing purposes, uncomment when done
+    return 1000 * 60 * 60 * 24 * days;
 }
 
 /**

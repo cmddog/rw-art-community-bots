@@ -138,7 +138,7 @@ export async function handleDelete(
     return activeInteraction.reply(
         containerDisplay(
             {
-                text: `Giveaway ${giveaway.title} deleted${started && !warning ? ' along with its messages.' : '.'}${warning}`,
+                text: `Giveaway **${giveaway.title}** deleted${started && !warning ? ' along with its messages.' : '.'}${warning}`,
                 color: 'primary',
             },
             ephemeralReply ? MessageFlags.Ephemeral : 0,

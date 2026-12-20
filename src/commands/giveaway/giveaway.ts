@@ -167,8 +167,7 @@ export const data = new SlashCommandBuilder()
                         'Whether it should only list your giveaways (will also list unstarted)',
                     ),
             ),
-    )
-    .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages); // TODO for testing purposes, remove when done
+    );
 
 const handlers: Record<
     string,
