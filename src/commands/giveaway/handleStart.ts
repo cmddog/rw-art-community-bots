@@ -138,7 +138,8 @@ export async function handleStart(
         })
         .filter((role): role is Role => role !== null && role !== undefined);
     if (roles.length > 1) {
-        const modalId = `giveaway-modal:${uuid}`;
+        const modalId = `giveaway-modal:${uuid}:${activeInteraction.id}`;
+        const userId = activeInteraction.user.id;
         const modal = new ModalBuilder()
             .setCustomId(modalId)
             .setTitle('Choose a Role to Ping')
@@ -163,13 +164,38 @@ export async function handleStart(
 
         await activeInteraction.showModal(modal);
         try {
-            activeInteraction = await interaction.awaitModalSubmit({
+            activeInteraction = await activeInteraction.awaitModalSubmit({
                 time: 120_000,
-                filter: (i) =>
-                    i.customId === modalId && i.user.id === interaction.user.id,
+                filter: (i) => i.customId === modalId && i.user.id === userId,
             });
         } catch {
             return;
+        }
+
+        const currentGiveaway = db.query.giveaways
+            .findFirst({
+                where: eq(giveaways.uuid, uuid),
+            })
+            .sync();
+
+        if (!currentGiveaway) {
+            return reply(
+                activeInteraction,
+                containerDisplay({
+                    text: 'The giveaway with that UUID no longer exists',
+                    color: 'error',
+                }),
+            );
+        }
+
+        if (currentGiveaway.status !== 'pending') {
+            return reply(
+                activeInteraction,
+                containerDisplay({
+                    text: 'That giveaway has already started',
+                    color: 'error',
+                }),
+            );
         }
 
         const selectedRoleId =

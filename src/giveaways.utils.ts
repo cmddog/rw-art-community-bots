@@ -223,7 +223,7 @@ export async function handleGiveawayModal(
     uuid: string,
     allOptional: boolean = false,
 ) {
-    const modalId = `giveaway-modal:${uuid}`;
+    const modalId = `giveaway-modal:${uuid}:${interaction.id}`;
 
     await interaction.showModal(
         new ModalBuilder()
