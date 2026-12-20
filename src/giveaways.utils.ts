@@ -256,7 +256,7 @@ export async function handleGiveawayModal(
                             .setCustomId('duration')
                             .setPlaceholder('1-3 days')
                             .setOptions(
-                                ...[...Array(3).keys()].map((i) =>
+                                ...[...Array(7).keys()].map((i) =>
                                     new StringSelectMenuOptionBuilder()
                                         .setLabel(
                                             `${i + 1} day${i > 0 ? 's' : ''}`,

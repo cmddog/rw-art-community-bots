@@ -325,7 +325,7 @@ async function forceComplete(interaction: ChatInputCommandInteraction) {
     );
     return interaction.reply(
         containerDisplay({
-            text: `Giveaway ${g.title} was forcefully completed`,
+            text: `Giveaway **${g.title}** was forcefully completed`,
             color: 'primary',
         }),
     );
