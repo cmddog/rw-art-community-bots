@@ -14,7 +14,7 @@ import {
     containerDisplay,
     fireAndForget,
     getOrCreatePseudonym,
-    log,
+    serverLog,
 } from '../../utils.js';
 import { handleSubscribe } from './handleSubscribe.js';
 import { handleUnsubscribe } from './handleUnsubscribe.js';
@@ -22,6 +22,7 @@ import { handleList } from './handleList.js';
 import { handleHelp } from './handleHelp.js';
 import type { AccentColor } from '../../types.js';
 import { triggerAutocomplete } from '../triggerAutocomplete/handleSharedAutocomplete.js';
+import { logger } from '../../logger.js';
 
 export const data = new SlashCommandBuilder()
     .setName('trigger')
@@ -109,14 +110,17 @@ export async function insertTrigger(
     description: string,
     interaction: ChatInputCommandInteraction,
 ): Promise<void> {
-    await db.insert(triggers).values({ name, description });
-    await db
-        .insert(triggerSubscribers)
-        .values({ triggerName: name, userId: interaction.user.id });
+    db.insert(triggers).values({ name, description }).run();
+    db.insert(triggerSubscribers)
+        .values({ triggerName: name, userId: interaction.user.id })
+        .run();
+    logger.info(
+        `[T] User ${interaction.user.id} inserted a new trigger: '${name}'`,
+    );
 
     const pseudonym = await getOrCreatePseudonym(interaction.user.id);
     fireAndForget(
-        log(interaction.guild!, [
+        serverLog([
             buildContainer({ color: 'primary' })
                 .addTextDisplayComponents(
                     buildTextDisplay('## Added New Trigger'),
@@ -143,22 +147,24 @@ export async function subscribeToTrigger(
     name: string,
     userId: string,
 ): Promise<void> {
-    await db
-        .insert(triggerSubscribers)
+    db.insert(triggerSubscribers)
         .values({ triggerName: name, userId })
-        .onConflictDoNothing();
+        .onConflictDoNothing()
+        .run();
 }
 
 export async function isSubscribed(
     name: string,
     userId: string,
 ): Promise<boolean> {
-    const row = await db.query.triggerSubscribers.findFirst({
-        where: and(
-            nameEquals(triggerSubscribers.triggerName, name),
-            eq(triggerSubscribers.userId, userId),
-        ),
-    });
+    const row = db.query.triggerSubscribers
+        .findFirst({
+            where: and(
+                nameEquals(triggerSubscribers.triggerName, name),
+                eq(triggerSubscribers.userId, userId),
+            ),
+        })
+        .sync();
     return row !== undefined;
 }
 
@@ -178,9 +184,11 @@ export async function sendUpdate(
     guild: Guild,
     color?: AccentColor,
 ): Promise<void> {
-    const kv = await db.query.keyValue.findFirst({
-        where: eq(keyValue.key, 'triggerUpdateChannelId'),
-    });
+    const kv = db.query.keyValue
+        .findFirst({
+            where: eq(keyValue.key, 'triggerUpdateChannelId'),
+        })
+        .sync();
 
     if (!kv) return;
 

@@ -15,10 +15,13 @@ import {
     buildContainer,
     buildTextDisplay,
     containerDisplay,
+    deferReply,
     fireAndForget,
-    log,
+    serverLog,
+    verifyChannelSendPermission,
 } from '../../utils.js';
 import type { AccentColor } from '../../types.js';
+import { logger } from '../../logger.js';
 
 export const data = new SlashCommandBuilder()
     .setName('say')
@@ -82,36 +85,19 @@ export async function execute(interaction: ChatInputCommandInteraction) {
     const color = interaction.options.getString('color') as
         AccentColor | undefined;
 
-    if (
-        !channel
-            .permissionsFor(interaction.client.user)
-            ?.has(PermissionFlagsBits.SendMessages)
-    ) {
-        return interaction.reply(
-            containerDisplay(
-                {
-                    text: `I don't have permission to send messages in ${channel}`,
-                    color: 'error',
-                },
-                MessageFlags.Ephemeral,
-            ),
-        );
-    }
+    if (!(await verifyChannelSendPermission(interaction, channel))) return;
 
-    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    await deferReply(interaction);
 
     if (replyToId) {
         try {
             await channel.messages.fetch(replyToId);
         } catch {
             return interaction.editReply(
-                containerDisplay(
-                    {
-                        text: `No message with id \`${replyToId}\` found in ${channel}`,
-                        color: 'error',
-                    },
-                    MessageFlags.Ephemeral,
-                ),
+                containerDisplay({
+                    text: `No message with id \`${replyToId}\` found in ${channel}`,
+                    color: 'error',
+                }),
             );
         }
     }
@@ -127,13 +113,13 @@ export async function execute(interaction: ChatInputCommandInteraction) {
     });
 
     fireAndForget(
-        log(interaction.guild!, [
+        serverLog([
             new ContainerBuilder()
                 .addSectionComponents(
                     new SectionBuilder()
                         .addTextDisplayComponents(
                             new TextDisplayBuilder().setContent(
-                                '### Sent a Message as EMP',
+                                `### Sent a Message as ${process.env.BOT_INSTANCE}`,
                             ),
                         )
                         .setButtonAccessory(
@@ -149,6 +135,10 @@ export async function execute(interaction: ChatInputCommandInteraction) {
                     ),
                 ),
         ]),
+    );
+
+    logger.info(
+        `${interaction.user.username} (${interaction.user.id}) sent the following message with /say: ${content}`,
     );
 
     return interaction.editReply({

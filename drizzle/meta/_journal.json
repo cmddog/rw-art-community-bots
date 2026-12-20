@@ -15,6 +15,13 @@
       "when": 1793466576275,
       "tag": "0001_fixed_kylun",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797710694080,
+      "tag": "0002_giveaways",
+      "breakpoints": true
     }
   ]
 }

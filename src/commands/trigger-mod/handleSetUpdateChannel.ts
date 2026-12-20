@@ -1,13 +1,13 @@
 import {
     ChannelType,
     type ChatInputCommandInteraction,
-    MessageFlags,
     PermissionFlagsBits,
 } from 'discord.js';
-import { containerDisplay } from '../../utils.js';
+import { containerDisplay, verifyChannelSendPermission } from '../../utils.js';
 import { db } from '../../db/client.js';
 import { keyValue } from '../../db/schema.js';
 import { verifyAdminOrOther } from './trigger-mod.js';
+import { logger } from '../../logger.js';
 
 export async function handleSetUpdateChannel(
     interaction: ChatInputCommandInteraction,
@@ -19,26 +19,9 @@ export async function handleSetUpdateChannel(
         ChannelType.GuildText,
     ]);
 
-    if (
-        !channel
-            .permissionsFor(interaction.client.user)
-            ?.has(PermissionFlagsBits.SendMessages)
-    ) {
-        return interaction.reply(
-            containerDisplay(
-                {
-                    text: `I don't have permission to send messages in ${channel}`,
-                    color: 'error',
-                },
-                MessageFlags.Ephemeral,
-            ),
-        );
-    }
+    if (!(await verifyChannelSendPermission(interaction, channel))) return;
 
-    await interaction.deferReply();
-
-    await db
-        .insert(keyValue)
+    db.insert(keyValue)
         .values({
             key: 'triggerUpdateChannelId',
             value: channel.id,
@@ -46,9 +29,13 @@ export async function handleSetUpdateChannel(
         .onConflictDoUpdate({
             target: keyValue.key,
             set: { value: channel.id },
-        });
+        })
+        .run();
+    logger.info(
+        `[T] Trigger update channel set to ${channel.name} (${channel.id})`,
+    );
 
-    return interaction.editReply(
+    return interaction.reply(
         containerDisplay({
             text: `Trigger creation announcement channel set to ${channel}`,
             color: 'primary',
