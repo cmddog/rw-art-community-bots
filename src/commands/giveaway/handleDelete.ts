@@ -13,7 +13,10 @@ import {
     reply,
     showConfirmContainer,
 } from '../../utils.js';
-import { showModConfirmButtons } from '../../giveaways.utils.js';
+import {
+    sendGiveawayList,
+    showModConfirmButtons,
+} from '../../giveaways.utils.js';
 import { logger } from '../../logger.js';
 import { cancelScheduledAction } from '../../giveawayActionHandler.js';
 
@@ -129,6 +132,8 @@ export async function handleDelete(
         `[G] Deleted giveaway: '${giveaway.title}'${isOtherUsersGiveaway ? ` by ${interaction.user.username} (${interaction.user.id})` : ''}`,
     );
     cancelScheduledAction(uuid);
+
+    if (giveaway.status === 'active') fireAndForget(sendGiveawayList());
 
     return activeInteraction.reply(
         containerDisplay(

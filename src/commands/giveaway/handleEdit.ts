@@ -17,12 +17,14 @@ import {
     buildTextDisplay,
     containerDisplay,
     daysToMillis,
+    fireAndForget,
     reply,
 } from '../../utils.js';
 import {
     getEntries,
     giveawayContainer,
     handleGiveawayModal,
+    sendGiveawayList,
     showModConfirmButtons,
 } from '../../giveaways.utils.js';
 import { logger } from '../../logger.js';
@@ -284,6 +286,9 @@ export async function handleEdit(
                 }),
             );
         }
+
+        if (input.title != null && updatedGiveaway.status === 'active')
+            fireAndForget(sendGiveawayList());
 
         return activeInteraction.editReply({
             components: [

@@ -33,7 +33,7 @@ import {
     showConfirmContainer,
 } from './utils.js';
 import { db } from './db/client.js';
-import { giveawayParticipants, giveaways } from './db/schema.js';
+import { giveawayParticipants, giveaways, keyValue } from './db/schema.js';
 import { count, eq } from 'drizzle-orm';
 import { logger } from './logger.js';
 
@@ -393,6 +393,7 @@ export function getRunningGiveaways(): string[] {
             creatorId: giveaways.creatorId,
             pingRoleId: giveaways.pingRoleId,
             announcementUrl: giveaways.announcementMessageUrl,
+            endTime: giveaways.endTime,
         })
         .from(giveaways)
         .where(eq(giveaways.status, 'active'))
@@ -401,7 +402,7 @@ export function getRunningGiveaways(): string[] {
 
     return running.map(
         (g) =>
-            `${g.pingRoleId ? `<@&${g.pingRoleId}> – ` : ''}${g.title} by <@${g.creatorId}> ([Jump](${g.announcementUrl}))`,
+            `- ${g.pingRoleId ? `<@&${g.pingRoleId}> — ` : ''}[${g.title}](${g.announcementUrl}) by <@${g.creatorId}> (Ends in <t:${g.endTime! / 1000}:R>)`,
     );
 }
 
@@ -445,4 +446,52 @@ export async function updateEntryCount(uuid: string) {
     } catch {
         return false;
     }
+}
+
+let giveawayListQueue: Promise<unknown> = Promise.resolve();
+
+async function updateGiveawayList() {
+    const c = await fetchKvChannelOrNull('giveawayChannelId');
+    if (!c || !c.isTextBased()) return;
+
+    const running = getRunningGiveaways();
+    const previousId = db.query.keyValue
+        .findFirst({ where: eq(keyValue.key, 'giveawayListMessageId') })
+        .sync()?.value;
+
+    const m = await c.send({
+        flags: MessageFlags.IsComponentsV2,
+        components: [
+            buildContainer({
+                text:
+                    running.length > 0
+                        ? `# Running Giveaways\n${running.join('\n')}`
+                        : '*There are no running giveaways*',
+            }),
+        ],
+        allowedMentions: { parse: [] },
+    });
+
+    db.insert(keyValue)
+        .values({ key: 'giveawayListMessageId', value: m.id })
+        .onConflictDoUpdate({
+            target: keyValue.key,
+            set: { value: m.id },
+        })
+        .run();
+
+    if (!previousId) return;
+
+    try {
+        await (await c.messages.fetch(previousId)).delete();
+    } catch {
+        // doesn't matter if it doesn't exist
+    }
+}
+
+export function sendGiveawayList(): Promise<void> {
+    // Serialize calls so concurrent updates can't leave duplicate list messages
+    const update = giveawayListQueue.then(updateGiveawayList);
+    giveawayListQueue = update.catch(() => {});
+    return update;
 }

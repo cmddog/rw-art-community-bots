@@ -32,6 +32,7 @@ import {
 import {
     getEntries,
     giveawayContainer,
+    sendGiveawayList,
     updateWinnersMessage,
 } from '../../giveaways.utils.js';
 
@@ -315,6 +316,8 @@ async function forceComplete(interaction: ChatInputCommandInteraction) {
         logger.error(
             `[G] Force-completed giveaway ${g.title} (${g.uuid}), but failed to update its winners message`,
         );
+
+    if (g.status === 'active') fireAndForget(sendGiveawayList());
 
     fireAndForget(
         serverLog([

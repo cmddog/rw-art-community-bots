@@ -20,6 +20,7 @@ import {
 } from 'discord.js';
 import {
     giveawayContainer,
+    sendGiveawayList,
     updateWinnersMessage,
     winnersMessage,
 } from './giveaways.utils.js';
@@ -199,6 +200,7 @@ async function runGiveawayAction(
             }
 
             logger.info(`[G] Action for ${giveaway.uuid} completed`);
+            fireAndForget(sendGiveawayList());
             return;
         }
 
@@ -250,6 +252,7 @@ async function runGiveawayAction(
                     failIfNotExists: true,
                 },
             });
+            fireAndForget(sendGiveawayList());
             logger.info(`[G] Action for ${giveaway.uuid} completed`);
             return;
         }
@@ -315,6 +318,8 @@ async function runGiveawayAction(
             giveaway.uuid,
             winnersPickedTime + daysToMillis(1),
         );
+
+        fireAndForget(sendGiveawayList());
     } else {
         const unclaimedWinners = participants.filter(
             (p) => p.won && !p.claimed,
@@ -570,6 +575,7 @@ export async function rerollGiveaway({
         return { success: false, reason: 'announcement', error };
     }
 
+    fireAndForget(sendGiveawayList());
     return { success: true };
 }
 

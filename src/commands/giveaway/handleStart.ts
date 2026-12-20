@@ -27,6 +27,7 @@ import {
 } from '../../utils.js';
 import {
     giveawayContainer,
+    sendGiveawayList,
     showModConfirmButtons,
 } from '../../giveaways.utils.js';
 import { logger } from '../../logger.js';
@@ -267,6 +268,8 @@ export async function handleStart(
     );
 
     scheduleGiveawayAction(giveaway.uuid, endTime);
+
+    fireAndForget(sendGiveawayList());
 
     return activeInteraction.editReply({
         components: [
