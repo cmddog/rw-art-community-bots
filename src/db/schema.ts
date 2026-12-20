@@ -67,6 +67,7 @@ export const giveaways = sqliteTable(
         fullyCompletedTime: integer(),
         winnersPickedTime: integer(),
         rerolled: integer({ mode: 'boolean' }).notNull().default(false),
+        spoilImages: integer({ mode: 'boolean' }).notNull().default(false),
     },
     (table) => [
         check(

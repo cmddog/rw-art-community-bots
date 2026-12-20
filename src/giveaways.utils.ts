@@ -70,7 +70,7 @@ export function giveawayContainer(data: GiveawayMessageData): ContainerBuilder {
             new MediaGalleryBuilder().addItems(
                 data.imageUrls.map(
                     (url) => (item: MediaGalleryItemBuilder) =>
-                        item.setURL(url),
+                        item.setURL(url).setSpoiler(data.spoilImages),
                 ),
             ),
         );
@@ -233,13 +233,13 @@ export async function handleGiveawayModal(
                 new LabelBuilder()
                     .setLabel('Title')
                     .setDescription(
-                        'Displayed in the header of the message, up to 20 characters',
+                        'Displayed in the header of the message, up to 40 characters',
                     )
                     .setTextInputComponent(
                         new TextInputBuilder()
                             .setCustomId('title')
                             .setMinLength(1)
-                            .setMaxLength(20)
+                            .setMaxLength(40)
                             .setStyle(TextInputStyle.Short)
                             .setPlaceholder('Free Nitro')
                             .setRequired(!allOptional),

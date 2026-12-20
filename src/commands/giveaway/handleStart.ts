@@ -215,6 +215,7 @@ export async function handleStart(
                 endTime,
                 entries: 0,
                 pingRoleId: pingRole?.id,
+                spoilImages: giveaway.spoilImages,
             }),
         ],
     });

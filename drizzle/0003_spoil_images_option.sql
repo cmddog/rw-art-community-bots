@@ -1,0 +1,1 @@
+ALTER TABLE `giveaways` ADD `spoilImages` integer DEFAULT false NOT NULL;

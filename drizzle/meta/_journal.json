@@ -22,6 +22,13 @@
       "when": 1797710694080,
       "tag": "0002_giveaways",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1797785804987,
+      "tag": "0003_spoil_images_option",
+      "breakpoints": true
     }
   ]
 }

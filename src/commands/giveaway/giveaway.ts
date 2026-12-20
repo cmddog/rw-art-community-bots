@@ -3,6 +3,7 @@ import {
     ChatInputCommandInteraction,
     PermissionFlagsBits,
     SlashCommandAttachmentOption,
+    SlashCommandBooleanOption,
     SlashCommandBuilder,
     SlashCommandIntegerOption,
     SlashCommandStringOption,
@@ -21,7 +22,7 @@ const titleOption = new SlashCommandStringOption()
     .setName('title')
     .setDescription('Title of this giveaway')
     .setMinLength(1)
-    .setMaxLength(20);
+    .setMaxLength(40);
 
 const numberOfWinnersOption = new SlashCommandIntegerOption()
     .setName('number-of-winners')
@@ -58,6 +59,10 @@ const postCompletionMessage = new SlashCommandStringOption()
         'The message the bot should send after the giveaway ends, when pinging the winners',
     );
 
+const spoilImagesOption = new SlashCommandBooleanOption()
+    .setName('spoil-images')
+    .setDescription('Whether images in the announcement should be spoiled');
+
 export const data = new SlashCommandBuilder()
     .setName('giveaway')
     .setDescription('Giveaway commands')
@@ -73,7 +78,8 @@ export const data = new SlashCommandBuilder()
             .addIntegerOption(numberOfWinnersOption)
             .addStringOption(descriptionOption)
             .addAttachmentOption(imageOption)
-            .addStringOption(postCompletionMessage),
+            .addStringOption(postCompletionMessage)
+            .addBooleanOption(spoilImagesOption),
     )
     // ⎯⎯⎯⎯⎯ START ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ START ⎯⎯⎯⎯⎯
     .addSubcommand((s) =>
@@ -109,7 +115,8 @@ export const data = new SlashCommandBuilder()
             .addIntegerOption(numberOfWinnersOption)
             .addStringOption(descriptionOption)
             .addAttachmentOption(imageOption)
-            .addStringOption(postCompletionMessage),
+            .addStringOption(postCompletionMessage)
+            .addBooleanOption(spoilImagesOption),
     )
     // ⎯⎯⎯⎯⎯ DELETE ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ DELETE ⎯⎯⎯⎯⎯
     .addSubcommand((s) =>

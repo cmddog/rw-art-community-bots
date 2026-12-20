@@ -42,6 +42,7 @@ export async function handleEdit(
         postCompletionMessage: interaction.options.getString(
             'post-completion-message',
         ),
+        spoilImages: interaction.options.getBoolean('spoil-images') ?? null,
     };
 
     const giveawayQuery = db.query.giveaways.findFirst({

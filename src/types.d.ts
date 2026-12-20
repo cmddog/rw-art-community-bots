@@ -39,7 +39,12 @@ type PartialMessageOptions = Pick<
 
 type GiveawayMessageBase = Pick<
     typeof giveaways.$inferSelect,
-    'title' | 'description' | 'creatorId' | 'numberOfWinners' | 'uuid'
+    | 'title'
+    | 'description'
+    | 'creatorId'
+    | 'numberOfWinners'
+    | 'uuid'
+    | 'spoilImages'
 > & {
     imageUrls: string[] | undefined | null;
 };
@@ -71,5 +76,6 @@ export type GiveawayInput = {
     numberOfWinners?: number | null;
     description?: string | null;
     postCompletionMessage?: string | null;
+    spoilImages?: boolean | null;
     attachments: Attachment[] | null;
 };

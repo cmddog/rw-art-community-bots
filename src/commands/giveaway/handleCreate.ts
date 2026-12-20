@@ -28,6 +28,7 @@ export async function handleCreate(
         postCompletionMessage:
             interaction.options.getString('post-completion-message')?.trim() ??
             null,
+        spoilImages: interaction.options.getBoolean('spoil-images') ?? null,
     };
 
     const creatorId = interaction.user.id;
@@ -66,6 +67,7 @@ export async function handleCreate(
             description: input.description,
             imageUrls: attachmentURLs ? JSON.stringify(attachmentURLs) : null,
             postCompletionMessage: input.postCompletionMessage,
+            spoilImages: input.spoilImages ?? false,
             creatorId,
             creationTime: Date.now(),
         })
@@ -85,6 +87,7 @@ export async function handleCreate(
         started: false,
         ended: false,
         duration: input.duration!,
+        spoilImages: input.spoilImages ?? false,
     });
 
     return reply(activeInteraction, {
