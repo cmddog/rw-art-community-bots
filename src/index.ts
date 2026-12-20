@@ -182,7 +182,7 @@ const pruneGiveaways = () => {
                 break;
         }
     });
-    logger.info(`Pruned ${pruned} giveaways`);
+    if (pruned > 0) logger.info(`Pruned ${pruned} giveaways`);
 };
 pruneGiveaways();
 setInterval(pruneGiveaways, 1000 * 60 * 60);

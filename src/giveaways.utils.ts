@@ -402,7 +402,7 @@ export function getRunningGiveaways(): string[] {
 
     return running.map(
         (g) =>
-            `- ${g.pingRoleId ? `<@&${g.pingRoleId}> — ` : ''}[${g.title}](${g.announcementUrl}) by <@${g.creatorId}> (Ends in <t:${Math.floor((g.endTime ?? 0) / 1000)}:R>)`,
+            `- ${g.pingRoleId ? `<@&${g.pingRoleId}> — ` : ''}[${g.title}](${g.announcementUrl}) by <@${g.creatorId}> (Ends <t:${Math.floor((g.endTime ?? 0) / 1000)}:R>)`,
     );
 }
 
