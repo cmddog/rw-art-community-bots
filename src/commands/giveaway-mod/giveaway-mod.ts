@@ -270,9 +270,10 @@ async function forceComplete(interaction: ChatInputCommandInteraction) {
         : [];
 
     const now = Date.now();
+    const endTime = wasEnding ? (g.endTime ?? now) : now;
     db.transaction((tx) => {
         tx.update(giveaways)
-            .set({ status: 'completed', endTime: now, fullyCompletedTime: now })
+            .set({ status: 'completed', endTime, fullyCompletedTime: now })
             .where(eq(giveaways.uuid, g.uuid))
             .run();
 
@@ -303,7 +304,7 @@ async function forceComplete(interaction: ChatInputCommandInteraction) {
                         started: true,
                         ended: true,
                         entries: getEntries(g.uuid),
-                        endTime: now,
+                        endTime,
                         winners: winnerIds,
                     }),
                 ],

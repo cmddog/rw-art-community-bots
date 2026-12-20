@@ -82,6 +82,16 @@ export async function handleReroll(
     const winnerIds = winners.map((w) => w.userId);
     const candidateIds = participantIds.filter((p) => !winnerIds.includes(p));
 
+    if (winnerIds.length === 0) {
+        return reply(
+            activeInteraction,
+            containerDisplay({
+                text: "This giveaway doesn't have any winners to reroll",
+                color: 'error',
+            }),
+        );
+    }
+
     // Copy so the shuffle below can't mutate winnerIds, which the staleness
     // check inside the transaction still compares against
     let winnerIdsToReroll = [...winnerIds];

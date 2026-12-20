@@ -26,6 +26,7 @@ import {
     buildContainer,
     buildTextDisplay,
     containerDisplay,
+    daysToMillis,
     fetchKvChannelOrNull,
     fireAndForget,
     serverLog,
@@ -106,7 +107,9 @@ export function giveawayContainer(data: GiveawayMessageData): ContainerBuilder {
             .addTextDisplayComponents(
                 buildTextDisplay(
                     data.winners.length === 0
-                        ? 'There were no entries, so no winners have been picked'
+                        ? data.entries === 0
+                            ? 'There were no entries, so no winners have been picked'
+                            : 'No winners have been picked'
                         : `**Winner${data.numberOfWinners > 1 ? 's' : ''}: ${data.winners.map((id) => `<@${id}>`).join(' ')}**`,
                 ),
             );
@@ -132,6 +135,9 @@ export function winnersMessage(
     fewerOrEqualEntries: boolean = false,
 ): ContainerBuilder {
     const completed = fewerOrEqualEntries || pendingIds.length === 0;
+    const claimDeadline = data.winnersPickedTime
+        ? `<t:${Math.floor((data.winnersPickedTime + daysToMillis(1)) / 1000)}:R>`
+        : null;
     const container = buildContainer({ color: 'primary' }).addSectionComponents(
         new SectionBuilder()
             .addTextDisplayComponents(
@@ -143,8 +149,8 @@ export function winnersMessage(
                             : completed
                               ? ''
                               : winnerIds.length === 1
-                                ? `\n-# They must claim ${data.winnersPickedTime ? `<t:${data.winnersPickedTime}:R>` : 'in 24h'} or be rerolled automatically`
-                                : `\n-# Pending (auto rerolling in 24h):\n-# ${pendingIds.map((id) => `<@${id}>`).join(' ')}`),
+                                ? `\n-# They must claim ${claimDeadline ?? 'in 24h'} or be rerolled automatically`
+                                : `\n-# Pending (auto rerolling ${claimDeadline ?? 'in 24h'}):\n-# ${pendingIds.map((id) => `<@${id}>`).join(' ')}`),
                 ),
             )
             .setButtonAccessory(

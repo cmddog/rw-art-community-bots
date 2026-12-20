@@ -165,14 +165,21 @@ const pruneGiveaways = () => {
     gs.forEach((g) => {
         switch (g.status) {
             case 'pending':
-                if (g.creationTime + daysToMillis(14) < Date.now())
-                    db.delete(giveaways).where(eq(giveaways.uuid, g.uuid));
-                pruned++;
+                if (g.creationTime + daysToMillis(14) < Date.now()) {
+                    db.delete(giveaways)
+                        .where(eq(giveaways.uuid, g.uuid))
+                        .run();
+                    pruned++;
+                }
                 break;
             case 'completed':
-                if (g.fullyCompletedTime! + daysToMillis(14) < Date.now())
-                    db.delete(giveaways).where(eq(giveaways.uuid, g.uuid));
-                pruned++;
+                if (g.fullyCompletedTime! + daysToMillis(14) < Date.now()) {
+                    db.delete(giveaways)
+                        .where(eq(giveaways.uuid, g.uuid))
+                        .run();
+                    pruned++;
+                }
+                break;
         }
     });
     logger.info(`Pruned ${pruned} giveaways`);

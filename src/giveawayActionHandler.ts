@@ -273,16 +273,22 @@ async function runGiveawayAction(
             return;
         }
 
+        const winnersPickedTime = Date.now();
         const wMessage = await channel.send({
             flags: MessageFlags.IsComponentsV2,
-            components: [winnersMessage({ ...giveaway }, winnerIds, winnerIds)],
+            components: [
+                winnersMessage(
+                    { ...giveaway, winnersPickedTime },
+                    winnerIds,
+                    winnerIds,
+                ),
+            ],
             reply: {
                 messageReference: giveaway.announcementMessageId!,
                 failIfNotExists: true,
             },
         });
 
-        const winnersPickedTime = Date.now();
         db.transaction((tx) => {
             tx.update(giveaways)
                 .set({
@@ -506,7 +512,11 @@ export async function rerollGiveaway({
         message = await channel.send({
             flags: MessageFlags.IsComponentsV2,
             components: [
-                winnersMessage({ ...giveaway }, newWinnerIds, pendingIds),
+                winnersMessage(
+                    { ...giveaway, winnersPickedTime },
+                    newWinnerIds.length > 0 ? newWinnerIds : pendingIds,
+                    pendingIds,
+                ),
             ],
             reply: {
                 messageReference: giveaway.announcementMessageId!,
