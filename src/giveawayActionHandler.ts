@@ -21,7 +21,6 @@ import {
 import {
     giveawayContainer,
     sendGiveawayList,
-    updateWinnersMessage,
     winnersMessage,
 } from './giveaways.utils.js';
 
@@ -519,13 +518,17 @@ export async function rerollGiveaway({
             components: [
                 winnersMessage(
                     { ...giveaway, winnersPickedTime },
-                    newWinnerIds.length > 0 ? newWinnerIds : pendingIds,
+                    updatedWinners.map((w) => w.userId),
                     pendingIds,
                 ),
             ],
             reply: {
                 messageReference: giveaway.announcementMessageId!,
                 failIfNotExists: false,
+            },
+            allowedMentions: {
+                parse: [],
+                users: pendingIds,
             },
         });
     } catch (error) {
@@ -536,12 +539,6 @@ export async function rerollGiveaway({
         .set({ winnersMessageId: message.id })
         .where(eq(giveaways.uuid, giveaway.uuid))
         .run();
-    // Immediately edit all winners in after
-    await updateWinnersMessage(
-        giveaway.uuid,
-        updatedWinners.map((w) => w.userId),
-        pendingIds,
-    );
 
     try {
         await (
