@@ -467,7 +467,7 @@ export function getRunningGiveaways(): string[] {
 
     return running.map(
         (g) =>
-            `- ${g.pingRoleId ? (g.alias ? `${g.alias} ` : `<@&${g.pingRoleId}> — `) : ''}[${g.title}](${g.announcementUrl}) by <@${g.creatorId}> (Ends <t:${Math.floor((g.endTime ?? 0) / 1000)}:R>)`,
+            `- ${g.pingRoleId ? (g.alias ? `${g.alias} ` : `<@&${g.pingRoleId}> — `) : ''}[${g.title}](${g.announcementUrl})\n    - *by <@${g.creatorId}> (Ends <t:${Math.floor((g.endTime ?? 0) / 1000)}:R>)*`,
     );
 }
 
