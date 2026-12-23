@@ -1,21 +1,20 @@
 import {
-    type APIRole,
+    type Attachment,
     ButtonBuilder,
     type ButtonInteraction,
     ButtonStyle,
     type ChatInputCommandInteraction,
+    FileUploadBuilder,
     LabelBuilder,
     MessageFlags,
     ModalBuilder,
     PermissionFlagsBits,
     type RepliableInteraction,
-    type Role,
     SectionBuilder,
-    StringSelectMenuBuilder,
 } from 'discord.js';
 import { db } from '../../db/client.js';
 import { eq } from 'drizzle-orm';
-import { giveawayPingRoles, giveaways, keyValue } from '../../db/schema.js';
+import { giveaways, keyValue } from '../../db/schema.js';
 import {
     buildContainer,
     buildTextDisplay,
@@ -33,11 +32,29 @@ import {
 import { logger } from '../../logger.js';
 import { scheduleGiveawayAction } from '../../giveawayActionHandler.js';
 
+const CONTENT_TYPE_EXTENSIONS: Record<string, string> = {
+    'image/apng': '.apng',
+    'image/avif': '.avif',
+    'image/gif': '.gif',
+    'image/jpeg': '.jpg',
+    'image/jpg': '.jpg',
+    'image/png': '.png',
+    'image/svg+xml': '.svg',
+    'image/webp': '.webp',
+};
+
+function getImageExtension(attachment: Attachment) {
+    const contentType = attachment.contentType
+        ?.split(';')[0]
+        ?.trim()
+        .toLowerCase();
+    return (contentType && CONTENT_TYPE_EXTENSIONS[contentType]) || '.png';
+}
+
 export async function handleStart(
     interaction: ChatInputCommandInteraction | ButtonInteraction,
 ): Promise<unknown> {
     let uuid: string;
-    let pingRole: Role | APIRole | null = null;
 
     if (interaction.isButton()) {
         const [, parsedUuid] = interaction.customId.split(':');
@@ -113,100 +130,86 @@ export async function handleStart(
         }
     }
 
-    // Make the user choose a ping role when there's multiple, automatically ping when there's only one, don't ping when there's none
-    const roleIds = db.query.giveawayPingRoles
-        .findMany()
-        .sync()
-        .map((i) => i.roleId);
+    const modalId = `giveaway-modal:${uuid}:${activeInteraction.id}`;
+    const userId = activeInteraction.user.id;
+    const modal = new ModalBuilder()
+        .setCustomId(modalId)
+        .setTitle('Start Giveaway')
+        .addLabelComponents(
+            new LabelBuilder()
+                .setLabel('Images')
+                .setDescription(
+                    'Up to 10 images to add under your title/description',
+                )
+                .setFileUploadComponent(
+                    new FileUploadBuilder()
+                        .setCustomId('images')
+                        .setMaxValues(10)
+                        .setRequired(false),
+                ),
+        );
 
-    const roles = (
-        await Promise.all(
-            roleIds.map(
-                (id) =>
-                    activeInteraction.guild?.roles.cache.get(id) ??
-                    activeInteraction.guild?.roles.fetch(id).catch(() => null),
-            ),
-        )
-    )
-        .map((role, i) => {
-            if (!role)
-                fireAndForget(
-                    db
-                        .delete(giveawayPingRoles)
-                        .where(eq(giveawayPingRoles.roleId, roleIds[i]!)),
-                );
-            return role;
-        })
-        .filter((role): role is Role => role !== null && role !== undefined);
-    if (roles.length > 1) {
-        const modalId = `giveaway-modal:${uuid}:${activeInteraction.id}`;
-        const userId = activeInteraction.user.id;
-        const modal = new ModalBuilder()
-            .setCustomId(modalId)
-            .setTitle('Choose a Role to Ping')
-            .addLabelComponents(
-                new LabelBuilder()
-                    .setLabel('Role')
-                    .setDescription(
-                        'Choose the role that will be pinged for your giveaway',
-                    )
-                    .setStringSelectMenuComponent(
-                        new StringSelectMenuBuilder()
-                            .setCustomId('role')
-                            .setMaxValues(1)
-                            .addOptions(
-                                roles.map((role) => ({
-                                    label: role.name,
-                                    value: role.id,
-                                })),
-                            ),
-                    ),
-            );
-
-        await activeInteraction.showModal(modal);
-        try {
-            activeInteraction = await activeInteraction.awaitModalSubmit({
-                time: 120_000,
-                filter: (i) => i.customId === modalId && i.user.id === userId,
-            });
-        } catch {
-            return;
-        }
-
-        const currentGiveaway = db.query.giveaways
-            .findFirst({
-                where: eq(giveaways.uuid, uuid),
-            })
-            .sync();
-
-        if (!currentGiveaway) {
-            return reply(
-                activeInteraction,
-                containerDisplay({
-                    text: 'The giveaway with that UUID no longer exists',
-                    color: 'error',
-                }),
-            );
-        }
-
-        if (currentGiveaway.status !== 'pending') {
-            return reply(
-                activeInteraction,
-                containerDisplay({
-                    text: 'That giveaway has already started',
-                    color: 'error',
-                }),
-            );
-        }
-
-        const selectedRoleId =
-            activeInteraction.fields.getStringSelectValues('role')?.[0] ?? null;
-        pingRole = selectedRoleId
-            ? (roles.find((role) => role.id === selectedRoleId) ?? null)
-            : null;
-    } else if (roles.length === 1) {
-        pingRole = roles[0]!;
+    await activeInteraction.showModal(modal);
+    try {
+        activeInteraction = await activeInteraction.awaitModalSubmit({
+            time: 120_000,
+            filter: (i) => i.customId === modalId && i.user.id === userId,
+        });
+    } catch {
+        return;
     }
+
+    const currentGiveaway = db.query.giveaways
+        .findFirst({
+            where: eq(giveaways.uuid, uuid),
+        })
+        .sync();
+
+    if (!currentGiveaway) {
+        return reply(
+            activeInteraction,
+            containerDisplay({
+                text: 'The giveaway with that UUID no longer exists',
+                color: 'error',
+            }),
+        );
+    }
+
+    if (currentGiveaway.status !== 'pending') {
+        return reply(
+            activeInteraction,
+            containerDisplay({
+                text: 'That giveaway has already started',
+                color: 'error',
+            }),
+        );
+    }
+
+    const uploadedFiles = activeInteraction.fields.getUploadedFiles('images');
+
+    const attachments = uploadedFiles ? [...uploadedFiles.values()] : [];
+
+    if (attachments.some((a) => !a.contentType?.startsWith('image/'))) {
+        return reply(
+            activeInteraction,
+            containerDisplay({
+                text: 'Only images are allowed as attachments',
+                color: 'error',
+            }),
+        );
+    }
+
+    const imageNames = attachments.map(
+        (attachment, index) => `image-${index}${getImageExtension(attachment)}`,
+    );
+    const imageUrls =
+        imageNames.length > 0
+            ? imageNames.map((name) => `attachment://${name}`)
+            : null;
+    const files = attachments.map((attachment, index) => ({
+        attachment: attachment.url,
+        name: imageNames[index]!,
+    }));
 
     const channel = await interaction.guild?.channels
         .fetch(kv.value)
@@ -221,7 +224,7 @@ export async function handleStart(
         );
     }
 
-    const endTime = Date.now() + daysToMillis(giveaway.duration);
+    const endTime = Date.now() + daysToMillis(currentGiveaway.duration);
 
     await deferReply(activeInteraction);
 
@@ -231,24 +234,23 @@ export async function handleStart(
             giveawayContainer({
                 started: true,
                 ended: false,
-                title: giveaway.title,
-                description: giveaway.description ?? null,
-                imageUrls: giveaway.imageUrls
-                    ? JSON.parse(giveaway.imageUrls)
-                    : null,
-                creatorId: giveaway.creatorId,
-                numberOfWinners: giveaway.numberOfWinners,
-                uuid: giveaway.uuid,
+                title: currentGiveaway.title,
+                description: currentGiveaway.description ?? null,
+                imageUrls,
+                creatorId: currentGiveaway.creatorId,
+                numberOfWinners: currentGiveaway.numberOfWinners,
+                uuid: currentGiveaway.uuid,
                 endTime,
                 entries: 0,
-                pingRoleId: pingRole?.id,
-                spoilImages: giveaway.spoilImages,
+                pingRoleId: currentGiveaway.pingRoleId,
+                spoilImages: currentGiveaway.spoilImages,
             }),
         ],
+        files,
     });
 
     logger.info(
-        `[G] Giveaway announcement sent for ${giveaway.title} (${giveaway.uuid})`,
+        `[G] Giveaway announcement sent for ${currentGiveaway.title} (${currentGiveaway.uuid})`,
     );
 
     db.update(giveaways)
@@ -258,16 +260,16 @@ export async function handleStart(
             status: 'active',
             announcementMessageId: message.id,
             announcementMessageUrl: message.url,
-            pingRoleId: pingRole?.id,
+            imageUrls: imageUrls ? JSON.stringify(imageUrls) : null,
         })
-        .where(eq(giveaways.uuid, giveaway.uuid))
+        .where(eq(giveaways.uuid, currentGiveaway.uuid))
         .run();
 
     logger.info(
-        `[G] Database status for '${giveaway.title}' updated to 'active'`,
+        `[G] Database status for '${currentGiveaway.title}' updated to 'active'`,
     );
 
-    scheduleGiveawayAction(giveaway.uuid, endTime);
+    scheduleGiveawayAction(currentGiveaway.uuid, endTime);
 
     fireAndForget(sendGiveawayList());
 

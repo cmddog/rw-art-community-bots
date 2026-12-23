@@ -31,7 +31,9 @@ import {
 } from '../../giveawayActionHandler.js';
 import {
     getEntries,
+    getPingRoles,
     giveawayContainer,
+    MAX_PING_ROLES,
     sendGiveawayList,
     updateWinnersMessage,
 } from '../../giveaways.utils.js';
@@ -153,28 +155,44 @@ async function setChannel(interaction: ChatInputCommandInteraction) {
 async function toggleRole(interaction: ChatInputCommandInteraction) {
     const role = interaction.options.getRole('role', true);
 
-    const added = db.transaction((tx) => {
+    await getPingRoles();
+
+    const result = db.transaction((tx) => {
         const deleted = tx
             .delete(giveawayPingRoles)
             .where(eq(giveawayPingRoles.roleId, role.id))
             .returning({ roleId: giveawayPingRoles.roleId })
             .all();
 
-        if (deleted.length > 0) return false;
+        if (deleted.length > 0) return 'removed' as const;
+
+        const count = tx
+            .select({ roleId: giveawayPingRoles.roleId })
+            .from(giveawayPingRoles)
+            .all().length;
+        if (count >= MAX_PING_ROLES) return 'limit' as const;
 
         tx.insert(giveawayPingRoles).values({ roleId: role.id }).run();
-        return true;
+        return 'added' as const;
     });
 
-    logger.info(
-        `[G] Giveaway ping role ${role.name} (${role.id}) ${added ? 'added' : 'removed'}`,
-    );
+    if (result === 'limit') {
+        return interaction.reply(
+            containerDisplay({
+                text: `You can only configure up to ${MAX_PING_ROLES} ping roles`,
+                color: 'error',
+            }),
+        );
+    }
+
+    logger.info(`[G] Giveaway ping role ${role.name} (${role.id}) ${result}`);
 
     return interaction.reply(
         containerDisplay({
-            text: added
-                ? `${role} can now be pinged for giveaways`
-                : `${role} can no longer be pinged for giveaways`,
+            text:
+                result === 'added'
+                    ? `${role} can now be pinged for giveaways`
+                    : `${role} can no longer be pinged for giveaways`,
             color: 'primary',
         }),
     );

@@ -9,6 +9,7 @@ import { giveaways } from '../../db/schema.js';
 import { buildContainer, containerDisplay, reply } from '../../utils.js';
 import type { GiveawayInput } from '../../types.js';
 import {
+    getPingRoles,
     giveawayContainer,
     handleGiveawayModal,
 } from '../../giveaways.utils.js';
@@ -17,14 +18,13 @@ import { logger } from '../../logger.js';
 export async function handleCreate(
     interaction: ChatInputCommandInteraction,
 ): Promise<unknown> {
-    const attachment = interaction.options.getAttachment('image');
     const input: GiveawayInput = {
         title: interaction.options.getString('title')?.trim() ?? null,
         duration: interaction.options.getInteger('duration'),
         numberOfWinners: interaction.options.getInteger('number-of-winners'),
         description:
             interaction.options.getString('description')?.trim() ?? null,
-        attachments: attachment ? [attachment] : null,
+        pingRoleId: interaction.options.getString('ping-role'),
         postCompletionMessage:
             interaction.options.getString('post-completion-message')?.trim() ??
             null,
@@ -43,20 +43,18 @@ export async function handleCreate(
         activeInteraction = modalResult;
     }
 
-    if (
-        input.attachments &&
-        input.attachments.some((a) => !a.contentType?.startsWith('image/'))
-    ) {
-        return reply(
-            activeInteraction,
-            containerDisplay({
-                text: `**Only images are allowed as attachments.**\nIf you'd like to copy them, here are the title and description you entered:\n> ## ${input.title}\n> ${input.description ?? '[ no description ]'}`,
-                color: 'error',
-            }),
-        );
+    if (input.pingRoleId) {
+        const roles = await getPingRoles();
+        if (!roles.some((role) => role.id === input.pingRoleId)) {
+            return reply(
+                activeInteraction,
+                containerDisplay({
+                    text: 'The role you entered is invalid',
+                    color: 'error',
+                }),
+            );
+        }
     }
-
-    const attachmentURLs = input.attachments?.map((a) => a.url) ?? null;
 
     db.insert(giveaways)
         .values({
@@ -65,7 +63,8 @@ export async function handleCreate(
             duration: input.duration!,
             numberOfWinners: input.numberOfWinners!,
             description: input.description,
-            imageUrls: attachmentURLs ? JSON.stringify(attachmentURLs) : null,
+            imageUrls: null,
+            pingRoleId: input.pingRoleId,
             postCompletionMessage: input.postCompletionMessage,
             spoilImages: input.spoilImages ?? false,
             creatorId,
@@ -80,7 +79,8 @@ export async function handleCreate(
     const giveaway = giveawayContainer({
         title: input.title!,
         description: input.description ?? null,
-        imageUrls: attachmentURLs,
+        imageUrls: null,
+        pingRoleId: input.pingRoleId ?? null,
         creatorId,
         numberOfWinners: input.numberOfWinners!,
         uuid,

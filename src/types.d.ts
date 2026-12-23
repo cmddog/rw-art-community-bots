@@ -1,5 +1,4 @@
 import type {
-    Attachment,
     AutocompleteInteraction,
     ChatInputCommandInteraction,
     Collection,
@@ -7,7 +6,6 @@ import type {
     InteractionReplyOptions,
     MessageCreateOptions,
     SlashCommandBuilder,
-    Snowflake,
 } from 'discord.js';
 import type { giveaways } from './db/schema.js';
 
@@ -45,6 +43,7 @@ type GiveawayMessageBase = Pick<
     | 'numberOfWinners'
     | 'uuid'
     | 'spoilImages'
+    | 'pingRoleId'
 > & {
     imageUrls: string[] | undefined | null;
 };
@@ -61,7 +60,6 @@ export type GiveawayMessageData = GiveawayMessageBase &
               started: true;
               endTime: number;
               entries: number;
-              pingRoleId: Snowflake | undefined | null;
           } & (
               | {
                     ended: false;
@@ -77,5 +75,5 @@ export type GiveawayInput = {
     description?: string | null;
     postCompletionMessage?: string | null;
     spoilImages?: boolean | null;
-    attachments: Attachment[] | null;
+    pingRoleId?: string | null;
 };

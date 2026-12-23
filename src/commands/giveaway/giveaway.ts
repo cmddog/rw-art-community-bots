@@ -2,7 +2,6 @@ import {
     type AutocompleteInteraction,
     ChatInputCommandInteraction,
     PermissionFlagsBits,
-    SlashCommandAttachmentOption,
     SlashCommandBooleanOption,
     SlashCommandBuilder,
     SlashCommandIntegerOption,
@@ -17,6 +16,11 @@ import { db } from '../../db/client.js';
 import { and, eq, like, or } from 'drizzle-orm';
 import { giveaways } from '../../db/schema.js';
 import { handleReroll } from './handleReroll.js';
+import {
+    getPingRoles,
+    getRoleOptionLabel,
+    MAX_PING_ROLES,
+} from '../../giveaways.utils.js';
 
 const titleOption = new SlashCommandStringOption()
     .setName('title')
@@ -49,9 +53,10 @@ const descriptionOption = new SlashCommandStringOption()
     .setMinLength(3)
     .setMaxLength(1000);
 
-const imageOption = new SlashCommandAttachmentOption()
-    .setName('image')
-    .setDescription('An image to be attached below the description');
+const pingRoleOption = new SlashCommandStringOption()
+    .setName('ping-role')
+    .setDescription('The role to ping when the giveaway starts')
+    .setAutocomplete(true);
 
 const postCompletionMessage = new SlashCommandStringOption()
     .setName('post-completion-message')
@@ -77,7 +82,7 @@ export const data = new SlashCommandBuilder()
             .addIntegerOption(durationOption)
             .addIntegerOption(numberOfWinnersOption)
             .addStringOption(descriptionOption)
-            .addAttachmentOption(imageOption)
+            .addStringOption(pingRoleOption)
             .addStringOption(postCompletionMessage)
             .addBooleanOption(spoilImagesOption),
     )
@@ -101,7 +106,7 @@ export const data = new SlashCommandBuilder()
         s
             .setName('edit')
             .setDescription(
-                'Edit a giveaway. Opens a modal if run without argument, allowing more file uploads',
+                'Edit a giveaway. Opens a modal if run without arguments',
             )
             .addStringOption((o) =>
                 o
@@ -114,7 +119,7 @@ export const data = new SlashCommandBuilder()
             .addIntegerOption(durationOption)
             .addIntegerOption(numberOfWinnersOption)
             .addStringOption(descriptionOption)
-            .addAttachmentOption(imageOption)
+            .addStringOption(pingRoleOption)
             .addStringOption(postCompletionMessage)
             .addBooleanOption(spoilImagesOption),
     )
@@ -196,7 +201,22 @@ export async function autocomplete(
 export async function giveawayAutocomplete(
     interaction: AutocompleteInteraction,
 ): Promise<void> {
-    const focused = interaction.options.getFocused();
+    const focused = interaction.options.getFocused(true);
+
+    if (focused.name === 'ping-role') {
+        const query = focused.value.toLowerCase();
+        const roles = await getPingRoles();
+        return interaction.respond(
+            roles
+                .filter((role) => role.name.toLowerCase().includes(query))
+                .slice(0, MAX_PING_ROLES)
+                .map((role) => ({
+                    name: getRoleOptionLabel(role),
+                    value: role.id,
+                })),
+        );
+    }
+
     const userId = interaction.user.id;
     const isMod =
         interaction.memberPermissions?.has(
@@ -207,8 +227,8 @@ export async function giveawayAutocomplete(
         .findMany({
             where: and(
                 or(
-                    like(giveaways.uuid, `%${focused}%`),
-                    like(giveaways.title, `%${focused}%`),
+                    like(giveaways.uuid, `%${focused.value}%`),
+                    like(giveaways.title, `%${focused.value}%`),
                 ),
                 isMod ? undefined : eq(giveaways.creatorId, userId),
             ),

@@ -22,6 +22,7 @@ import {
 } from '../../utils.js';
 import {
     getEntries,
+    getPingRoles,
     giveawayContainer,
     handleGiveawayModal,
     sendGiveawayList,
@@ -34,13 +35,12 @@ export async function handleEdit(
     interaction: ChatInputCommandInteraction,
 ): Promise<unknown> {
     const uuid = interaction.options.getString('id', true);
-    const attachment = interaction.options.getAttachment('image');
     const input: GiveawayInput = {
         title: interaction.options.getString('title'),
         duration: interaction.options.getInteger('duration'),
         numberOfWinners: interaction.options.getInteger('number-of-winners'),
         description: interaction.options.getString('description'),
-        attachments: attachment ? [attachment] : null,
+        pingRoleId: interaction.options.getString('ping-role'),
         postCompletionMessage: interaction.options.getString(
             'post-completion-message',
         ),
@@ -146,30 +146,25 @@ export async function handleEdit(
         );
     }
 
-    if (
-        input.attachments &&
-        input.attachments.some((a) => !a.contentType?.startsWith('image/'))
-    ) {
-        return reply(
-            activeInteraction,
-            containerDisplay({
-                text: `Only images are allowed as attachments`,
-                color: 'error',
-            }),
-        );
+    if (input.pingRoleId) {
+        const roles = await getPingRoles();
+        if (!roles.some((role) => role.id === input.pingRoleId)) {
+            return reply(
+                activeInteraction,
+                containerDisplay({
+                    text: 'The role you entered is invalid',
+                    color: 'error',
+                }),
+            );
+        }
     }
 
-    const { attachments, ...fields } = input;
-
     const values = {
-        ...fields,
-        ...(fields.duration &&
+        ...input,
+        ...(input.duration &&
             giveaway.status !== 'pending' && {
-                endTime: giveaway.startTime! + daysToMillis(fields.duration),
+                endTime: giveaway.startTime! + daysToMillis(input.duration),
             }),
-        imageUrls: attachments
-            ? JSON.stringify(attachments.map((a) => a.url))
-            : null,
     };
 
     const updates = Object.fromEntries(
