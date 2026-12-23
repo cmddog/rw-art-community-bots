@@ -115,6 +115,11 @@ export const data = new SlashCommandBuilder()
                     .setDescription('The alias to set for the role')
                     .setRequired(true),
             ),
+    )
+    .addSubcommand((s) =>
+        s
+            .setName('resend-list')
+            .setDescription('Resends the sticky giveaway list'),
     );
 
 export async function execute(interaction: ChatInputCommandInteraction) {
@@ -129,6 +134,15 @@ export async function execute(interaction: ChatInputCommandInteraction) {
             return forceComplete(interaction);
         case 'set-role-alias':
             return setRoleAlias(interaction);
+        case 'resend-list':
+            await interaction.deferReply();
+            await sendGiveawayList();
+            return interaction.editReply(
+                containerDisplay({
+                    text: 'List resent',
+                    color: 'primary',
+                }),
+            );
         default: {
             console.error(
                 `giveaway-mod ran with unknown subcommand: `,
@@ -400,7 +414,7 @@ async function setRoleAlias(interaction: ChatInputCommandInteraction) {
         flags: MessageFlags.IsComponentsV2,
         components: [
             buildContainer({
-                text: `Alias of <@&${role.id}> set to ${a}`,
+                text: `Alias of <@&${role.id}> ${a ? `set to ${a}` : 'unset'}`,
                 color: 'primary',
             }),
         ],

@@ -524,11 +524,16 @@ async function updateGiveawayList() {
         .findFirst({ where: eq(keyValue.key, 'giveawayListMessageId') })
         .sync()?.value;
 
-    const pingRoles = db.query.giveawayPingRoles.findMany().sync();
-    const legend = pingRoles
-        ? '\n-# ' +
-          pingRoles.map((r) => `<@&${r.roleId}> = ${r.alias}`).join(', ')
-        : '';
+    const aliasedRoles = db.query.giveawayPingRoles
+        .findMany()
+        .sync()
+        .filter((r) => !!r.alias);
+
+    const legend =
+        aliasedRoles.length > 0
+            ? '\n-# ' +
+              aliasedRoles.map((r) => `<@&${r.roleId}> = ${r.alias}`).join(', ')
+            : '';
 
     const m = await c.send({
         flags: MessageFlags.IsComponentsV2,
