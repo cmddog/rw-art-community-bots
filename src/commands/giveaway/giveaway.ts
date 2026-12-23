@@ -62,7 +62,9 @@ const postCompletionMessage = new SlashCommandStringOption()
     .setName('post-completion-message')
     .setDescription(
         'The message the bot should send after the giveaway ends, when pinging the winners',
-    );
+    )
+    .setMinLength(3)
+    .setMaxLength(1000);
 
 const spoilImagesOption = new SlashCommandBooleanOption()
     .setName('spoil-images')

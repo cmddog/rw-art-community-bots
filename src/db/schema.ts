@@ -116,4 +116,5 @@ export const giveawayParticipants = sqliteTable(
 
 export const giveawayPingRoles = sqliteTable('giveaway_ping_roles', {
     roleId: text().primaryKey(),
+    alias: text(),
 });

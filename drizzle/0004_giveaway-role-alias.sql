@@ -1,0 +1,1 @@
+ALTER TABLE `giveaway_ping_roles` ADD `alias` text;

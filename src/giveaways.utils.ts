@@ -452,17 +452,22 @@ export function getRunningGiveaways(): string[] {
             title: giveaways.title,
             creatorId: giveaways.creatorId,
             pingRoleId: giveaways.pingRoleId,
+            alias: giveawayPingRoles.alias,
             announcementUrl: giveaways.announcementMessageUrl,
             endTime: giveaways.endTime,
         })
         .from(giveaways)
         .where(eq(giveaways.status, 'active'))
         .orderBy(giveaways.endTime)
+        .leftJoin(
+            giveawayPingRoles,
+            eq(giveaways.pingRoleId, giveawayPingRoles.roleId),
+        )
         .all();
 
     return running.map(
         (g) =>
-            `- ${g.pingRoleId ? `<@&${g.pingRoleId}> — ` : ''}[${g.title}](${g.announcementUrl}) by <@${g.creatorId}> (Ends <t:${Math.floor((g.endTime ?? 0) / 1000)}:R>)`,
+            `- ${g.pingRoleId ? (g.alias ? `${g.alias} ` : `<@&${g.pingRoleId}> — `) : ''}[${g.title}](${g.announcementUrl}) by <@${g.creatorId}> (Ends <t:${Math.floor((g.endTime ?? 0) / 1000)}:R>)`,
     );
 }
 
@@ -519,13 +524,19 @@ async function updateGiveawayList() {
         .findFirst({ where: eq(keyValue.key, 'giveawayListMessageId') })
         .sync()?.value;
 
+    const pingRoles = db.query.giveawayPingRoles.findMany().sync();
+    const legend = pingRoles
+        ? '\n-# ' +
+          pingRoles.map((r) => `<@&${r.roleId}> = ${r.alias}`).join(', ')
+        : '';
+
     const m = await c.send({
         flags: MessageFlags.IsComponentsV2,
         components: [
             buildContainer({
                 text:
                     running.length > 0
-                        ? `# Running Giveaways\n${running.join('\n')}`
+                        ? `# Running Giveaways${legend}\n${running.join('\n')}`
                         : '*There are no running giveaways*',
             }),
         ],

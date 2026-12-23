@@ -96,6 +96,25 @@ export const data = new SlashCommandBuilder()
                     .setAutocomplete(true)
                     .setRequired(true),
             ),
+    )
+    .addSubcommand((s) =>
+        s
+            .setName('set-role-alias')
+            .setDescription(
+                'Set the alias for a ping role, used in the list. Type "-" to clear',
+            )
+            .addRoleOption((o) =>
+                o
+                    .setName('role')
+                    .setDescription('The role to set the alias for')
+                    .setRequired(true),
+            )
+            .addStringOption((o) =>
+                o
+                    .setName('alias')
+                    .setDescription('The alias to set for the role')
+                    .setRequired(true),
+            ),
     );
 
 export async function execute(interaction: ChatInputCommandInteraction) {
@@ -108,6 +127,8 @@ export async function execute(interaction: ChatInputCommandInteraction) {
             return end(interaction);
         case 'force-complete':
             return forceComplete(interaction);
+        case 'set-role-alias':
+            return setRoleAlias(interaction);
         default: {
             console.error(
                 `giveaway-mod ran with unknown subcommand: `,
@@ -350,4 +371,39 @@ async function forceComplete(interaction: ChatInputCommandInteraction) {
             color: 'primary',
         }),
     );
+}
+
+async function setRoleAlias(interaction: ChatInputCommandInteraction) {
+    const role = interaction.options.getRole('role', true);
+    const alias = interaction.options.getString('alias', true);
+
+    if (
+        !db.query.giveawayPingRoles
+            .findFirst({ where: eq(giveawayPingRoles.roleId, role.id) })
+            .sync()
+    ) {
+        return reply(
+            interaction,
+            containerDisplay({ text: 'Invalid role', color: 'error' }),
+        );
+    }
+
+    const a = alias === '-' ? null : alias;
+    db.update(giveawayPingRoles)
+        .set({ alias: a })
+        .where(eq(giveawayPingRoles.roleId, role.id))
+        .run();
+
+    logger.info(`[G] Alias of ${role.id} set to '${a}'`);
+
+    return interaction.reply({
+        flags: MessageFlags.IsComponentsV2,
+        components: [
+            buildContainer({
+                text: `Alias of <@&${role.id}> set to ${a}`,
+                color: 'primary',
+            }),
+        ],
+        allowedMentions: { parse: [] },
+    });
 }
