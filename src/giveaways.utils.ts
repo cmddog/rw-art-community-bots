@@ -106,7 +106,13 @@ export function giveawayContainer(data: GiveawayMessageData): ContainerBuilder {
     if (data.description)
         container.addTextDisplayComponents(buildTextDisplay(data.description));
 
-    if (data.imageUrls && data.imageUrls.length > 0)
+    if (!data.started && data.spoilImages)
+        container.addTextDisplayComponents(
+            buildTextDisplay(
+                '*Any **images** added to this giveaway will currently be **spoiled***',
+            ),
+        );
+    else if (data.imageUrls && data.imageUrls.length > 0)
         container.addMediaGalleryComponents(
             new MediaGalleryBuilder().addItems(
                 data.imageUrls.map(
