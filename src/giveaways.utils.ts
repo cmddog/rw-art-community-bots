@@ -467,7 +467,7 @@ export function getRunningGiveaways(): string[] {
 
     return running.map(
         (g) =>
-            `- ${g.pingRoleId ? (g.alias ? `${g.alias} ` : `<@&${g.pingRoleId}> — `) : ''}[${g.title}](${g.announcementUrl})\n    - *by <@${g.creatorId}> (Ends <t:${Math.floor((g.endTime ?? 0) / 1000)}:R>)*`,
+            `- ${g.pingRoleId ? (g.alias ? `${g.alias} ` : `<@&${g.pingRoleId}> — `) : ''}[${g.title}](${g.announcementUrl})\n    - *(Ends <t:${Math.floor((g.endTime ?? 0) / 1000)}:R>) by <@${g.creatorId}>*`,
     );
 }
 
@@ -541,7 +541,10 @@ async function updateGiveawayList() {
             buildContainer({
                 text:
                     running.length > 0
-                        ? `# Running Giveaways${legend}\n${running.join('\n')}`
+                        ? `# Running Giveaways${legend}\n${running.join('\n')}`.slice(
+                              0,
+                              4000,
+                          )
                         : '*There are no running giveaways*',
             }),
         ],
