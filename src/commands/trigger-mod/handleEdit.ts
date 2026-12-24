@@ -1,4 +1,4 @@
-import { type ChatInputCommandInteraction } from 'discord.js';
+import { type ChatInputCommandInteraction, MessageFlags } from 'discord.js';
 import { db } from '../../db/client.js';
 import { triggers } from '../../db/schema.js';
 import {
@@ -138,6 +138,7 @@ export async function handleEdit(
             );
 
         return interaction.reply({
+            flags: MessageFlags.IsComponentsV2,
             components: [
                 buildContainer({
                     text: `### Description of trigger **${trigger.name}** successfully changed`,
