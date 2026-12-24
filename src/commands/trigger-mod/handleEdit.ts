@@ -101,6 +101,7 @@ export async function handleEdit(
         }
 
         return interaction.reply({
+            flags: MessageFlags.IsComponentsV2,
             components: [
                 buildContainer({
                     text: `### Description and name of trigger **${trigger.name}** successfully changed\nRenamed from **${trigger.name}** to **${newName}**`,
