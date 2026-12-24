@@ -13,7 +13,7 @@ import {
     SectionBuilder,
 } from 'discord.js';
 import { db } from '../../db/client.js';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { giveaways, keyValue } from '../../db/schema.js';
 import {
     buildContainer,
@@ -180,6 +180,24 @@ export async function handleStart(
             activeInteraction,
             containerDisplay({
                 text: 'That giveaway has already started',
+                color: 'error',
+            }),
+        );
+    }
+
+    const userCount = db.query.giveaways
+        .findMany({
+            where: and(
+                eq(giveaways.creatorId, currentGiveaway.creatorId),
+                eq(giveaways.status, 'active'),
+            ),
+        })
+        .sync().length;
+    if (userCount >= 10) {
+        return reply(
+            activeInteraction,
+            containerDisplay({
+                text: 'You may only have up to 10 running giveaways at once. Please wait until one has completed and try again',
                 color: 'error',
             }),
         );

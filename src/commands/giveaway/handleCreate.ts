@@ -14,6 +14,7 @@ import {
     handleGiveawayModal,
 } from '../../giveaways.utils.js';
 import { logger } from '../../logger.js';
+import { and, eq } from 'drizzle-orm';
 
 export async function handleCreate(
     interaction: ChatInputCommandInteraction,
@@ -54,6 +55,24 @@ export async function handleCreate(
                 }),
             );
         }
+    }
+
+    const userCount = db.query.giveaways
+        .findMany({
+            where: and(
+                eq(giveaways.creatorId, interaction.user.id),
+                eq(giveaways.status, 'pending'),
+            ),
+        })
+        .sync().length;
+    if (userCount >= 50) {
+        return reply(
+            activeInteraction,
+            containerDisplay({
+                text: 'You may only have up to 50 pending giveaways at once. Please start or delete some and try again',
+                color: 'error',
+            }),
+        );
     }
 
     db.insert(giveaways)

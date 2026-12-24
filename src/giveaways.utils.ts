@@ -535,17 +535,17 @@ async function updateGiveawayList() {
               aliasedRoles.map((r) => `<@&${r.roleId}> = ${r.alias}`).join(', ')
             : '';
 
+    const full = `# Running Giveaways${legend}\n${running.join('\n')}`;
+    const message =
+        running.length > 0
+            ? full.slice(0, 3997) + (full.length > 3997 ? '...' : '')
+            : '*There are no running giveaways*';
+
     const m = await c.send({
         flags: MessageFlags.IsComponentsV2,
         components: [
             buildContainer({
-                text:
-                    running.length > 0
-                        ? `# Running Giveaways${legend}\n${running.join('\n')}`.slice(
-                              0,
-                              4000,
-                          )
-                        : '*There are no running giveaways*',
+                text: message,
             }),
         ],
         allowedMentions: { parse: [] },
