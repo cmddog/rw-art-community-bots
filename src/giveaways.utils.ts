@@ -465,10 +465,12 @@ export function getRunningGiveaways(): string[] {
         )
         .all();
 
-    return running.map(
-        (g) =>
-            `- ${g.pingRoleId ? (g.alias ? `${g.alias} ` : `<@&${g.pingRoleId}> — `) : ''}[${g.title}](${g.announcementUrl})\n    - *(Ends <t:${Math.floor((g.endTime ?? 0) / 1000)}:R>) by <@${g.creatorId}>*`,
-    );
+    return running
+        .filter((g) => g.creatorId !== '404454550498574347') // temporarily filter out ostar
+        .map(
+            (g) =>
+                `- ${g.pingRoleId ? (g.alias ? `${g.alias} ` : `<@&${g.pingRoleId}> — `) : ''}[${g.title}](${g.announcementUrl})\n    - *(Ends <t:${Math.floor((g.endTime ?? 0) / 1000)}:R>) by <@${g.creatorId}>*`,
+        );
 }
 
 export async function updateEntryCount(uuid: string) {
