@@ -245,6 +245,9 @@ export async function updateWinnersMessage(
                     ? [buildTextDisplay('*This giveaway was rerolled*')]
                     : []),
             ],
+            allowedMentions: {
+                users: pending,
+            },
         });
         return true;
     } catch (e) {

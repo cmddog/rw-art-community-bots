@@ -2,6 +2,7 @@ import { clearTimeout } from 'node:timers';
 import { logger } from './logger.js';
 import {
     buildContainer,
+    buildTextDisplay,
     daysToMillis,
     fetchKvChannelOrNull,
     fireAndForget,
@@ -521,6 +522,7 @@ export async function rerollGiveaway({
                     updatedWinners.map((w) => w.userId),
                     pendingIds,
                 ),
+                buildTextDisplay('*This giveaway was rerolled*'),
             ],
             reply: {
                 messageReference: giveaway.announcementMessageId!,

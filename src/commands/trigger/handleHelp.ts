@@ -23,7 +23,9 @@ export async function handleHelp(
             buildTextDisplay(
                 '# Trigger Warning System\n`/trigger` and its subcommands manage trigger warnings for members in this ' +
                     'server, letting anyone easily and mostly anonymously (more on this below) add and subscribe to ' +
-                    'triggers. If you frequent the server it is recommended to' +
+                    'triggers. The purpose of this system is to allow people to let others know what makes them actively +' +
+                    'uncomfortable, may cause them harm, or make them feel unsafe. Do not use it for anything you just +' +
+                    "rather wouldn't see. If you frequent the server it is recommended to" +
                     (updateChannelExists
                         ? `keep an eye on ${await interaction.guild!.channels.fetch(updateChannelExists.value)}`
                         : 'occasionally check the list') +
