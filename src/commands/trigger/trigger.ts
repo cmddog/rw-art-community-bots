@@ -143,20 +143,15 @@ export async function insertTrigger(
     );
 }
 
-export async function subscribeToTrigger(
-    name: string,
-    userId: string,
-): Promise<void> {
-    db.insert(triggerSubscribers)
+export function subscribeToTrigger(name: string, userId: string) {
+    return db
+        .insert(triggerSubscribers)
         .values({ triggerName: name, userId })
         .onConflictDoNothing()
         .run();
 }
 
-export async function isSubscribed(
-    name: string,
-    userId: string,
-): Promise<boolean> {
+export function isSubscribed(name: string, userId: string): boolean {
     const row = db.query.triggerSubscribers
         .findFirst({
             where: and(
