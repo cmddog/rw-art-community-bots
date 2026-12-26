@@ -538,7 +538,7 @@ async function updateGiveawayList() {
         .findFirst({ where: eq(keyValue.key, 'giveawayListMessageId') })
         .sync()?.value;
 
-    const full = `# Running Giveaways${running.join('\n')}`;
+    const full = `# Running Giveaways\n${running.join('\n')}`;
     const message =
         running.length > 0
             ? full.slice(0, 3997) + (full.length > 3997 ? '...' : '')
