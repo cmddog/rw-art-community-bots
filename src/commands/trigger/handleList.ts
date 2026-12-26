@@ -20,10 +20,8 @@ import {
 import { max } from 'drizzle-orm/sql/functions/aggregate';
 import { subscribeToTrigger } from './trigger.js';
 
-const DELETED_DESCRIPTION =
-    '*This trigger was deleted. Use the /trigger subscribe command if you want to recreate it*';
-const LAST_SUBSCRIBER_NOTE =
-    '*You are the last subscriber, please use /trigger unsubscribe if you want to unsubscribe from this trigger*';
+const DELETED_NOTE =
+    '*\nThis trigger was deleted. Use the /trigger subscribe command if you want to recreate it*';
 
 export async function handleList(
     interaction: ChatInputCommandInteraction,
@@ -32,7 +30,7 @@ export async function handleList(
     const mine = interaction.options.getBoolean('mine');
 
     const subscribers = count(triggerSubscribers.userId).as('subscribers');
-    const statement = db
+    const query = db
         .select({
             name: triggers.name,
             description: triggers.description,
@@ -57,13 +55,11 @@ export async function handleList(
         deleted: boolean;
     };
 
-    const all: ListItem[] = statement
-        .all()
-        .map((t) => ({ ...t, deleted: false }));
+    const all: ListItem[] = query.all().map((t) => ({ ...t, deleted: false }));
     const filtered = mine ? all.filter((t) => t.isSubscribed) : all;
 
     const refresh = () => {
-        const current = new Map(statement.all().map((t) => [t.name, t]));
+        const current = new Map(query.all().map((t) => [t.name, t]));
         filtered.forEach((item) => {
             const fresh = current.get(item.name);
             if (!fresh) {
@@ -72,7 +68,7 @@ export async function handleList(
                 item.isSubscribed = false;
                 return;
             }
-            if (item.deleted) return;
+            item.deleted = false;
             item.description = fresh.description;
             item.subscribers = fresh.subscribers;
             item.isSubscribed = fresh.isSubscribed;
@@ -109,10 +105,8 @@ export async function handleList(
         pageItems.forEach((t) => {
             const isLastSubscriber = t.isSubscribed && t.subscribers <= 1;
             const description = t.deleted
-                ? DELETED_DESCRIPTION
-                : isLastSubscriber
-                  ? `${t.description}\n${LAST_SUBSCRIBER_NOTE}`
-                  : t.description;
+                ? t.description + DELETED_NOTE
+                : t.description;
             components.push(
                 buildContainer().addSectionComponents(
                     new SectionBuilder()
