@@ -468,12 +468,21 @@ export function getRunningGiveaways(): string[] {
         )
         .all();
 
-    return running
-        .filter((g) => g.creatorId !== '404454550498574347') // temporarily filter out ostar
-        .map(
+    const groups = [...Map.groupBy(running, (g) => g.pingRoleId)];
+
+    // giveaways without a ping role go first, so they don't look like part of another group
+    groups.sort(([a], [b]) => Number(a !== null) - Number(b !== null));
+
+    return groups.flatMap(([roleId, list]) => {
+        const lines = list.map(
             (g) =>
-                `- ${g.pingRoleId ? (g.alias ? `${g.alias} ` : `<@&${g.pingRoleId}> — `) : ''}**[${g.title}](${g.announcementUrl})**\n    - *Ends <t:${Math.floor((g.endTime ?? 0) / 1000)}:R>* | *Host: <@${g.creatorId}>*`,
+                `- **[${g.title}](${g.announcementUrl})**\n    - *Ends <t:${Math.floor((g.endTime ?? 0) / 1000)}:R>* | *Host: <@${g.creatorId}>*`,
         );
+
+        return roleId
+            ? [`### ${list[0]?.alias || `<@&${roleId}>`}`, ...lines]
+            : lines;
+    });
 }
 
 export async function updateEntryCount(uuid: string) {
@@ -529,18 +538,7 @@ async function updateGiveawayList() {
         .findFirst({ where: eq(keyValue.key, 'giveawayListMessageId') })
         .sync()?.value;
 
-    const aliasedRoles = db.query.giveawayPingRoles
-        .findMany()
-        .sync()
-        .filter((r) => !!r.alias);
-
-    const legend =
-        aliasedRoles.length > 0
-            ? '\n-# ' +
-              aliasedRoles.map((r) => `<@&${r.roleId}> = ${r.alias}`).join(', ')
-            : '';
-
-    const full = `# Running Giveaways${legend}\n${running.join('\n')}`;
+    const full = `# Running Giveaways${running.join('\n')}`;
     const message =
         running.length > 0
             ? full.slice(0, 3997) + (full.length > 3997 ? '...' : '')
