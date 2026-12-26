@@ -95,7 +95,6 @@ export async function handleEdit(
             fireAndForget(
                 sendUpdate(
                     `### Trigger changed\nRenamed from **${trigger.name}** to **${newName}**\n\nDescription changed from:\n> ${trigger.description}\nTo:\n> ${newDescription}`,
-                    interaction.guild!,
                 ),
             );
         }
@@ -119,7 +118,6 @@ export async function handleEdit(
             fireAndForget(
                 sendUpdate(
                     `Name of trigger **${trigger.name}** changed to **${newName}**`,
-                    interaction.guild!,
                 ),
             );
 
@@ -134,7 +132,6 @@ export async function handleEdit(
             fireAndForget(
                 sendUpdate(
                     `### Description of trigger *${trigger.name}* changed\nBefore:\n> ${trigger.description}\nAfter:\n> ${newDescription}`,
-                    interaction.guild!,
                 ),
             );
 

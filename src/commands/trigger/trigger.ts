@@ -1,17 +1,17 @@
 import {
     type AutocompleteInteraction,
     type ChatInputCommandInteraction,
-    type Guild,
     SeparatorBuilder,
     SlashCommandBuilder,
 } from 'discord.js';
 import { db } from '../../db/client.js';
-import { keyValue, triggers, triggerSubscribers } from '../../db/schema.js';
+import { triggers, triggerSubscribers } from '../../db/schema.js';
 import { and, eq, sql, type SQL } from 'drizzle-orm';
 import {
     buildContainer,
     buildTextDisplay,
     containerDisplay,
+    fetchKvChannelOrNull,
     fireAndForget,
     getOrCreatePseudonym,
     serverLog,
@@ -135,11 +135,7 @@ export async function insertTrigger(
     );
 
     fireAndForget(
-        sendUpdate(
-            `### Added\n**${name}**\n${description}`,
-            interaction.guild!,
-            'primary',
-        ),
+        sendUpdate(`### Added\n**${name}**\n${description}`, 'primary'),
     );
 }
 
@@ -176,18 +172,9 @@ export function nameEquals(
 
 export async function sendUpdate(
     text: string,
-    guild: Guild,
     color?: AccentColor,
 ): Promise<void> {
-    const kv = db.query.keyValue
-        .findFirst({
-            where: eq(keyValue.key, 'triggerUpdateChannelId'),
-        })
-        .sync();
-
-    if (!kv) return;
-
-    const channel = await guild.channels.fetch(kv.value);
+    const channel = await fetchKvChannelOrNull('triggerUpdateChannelId');
     if (!channel?.isTextBased()) return;
 
     await channel.send(

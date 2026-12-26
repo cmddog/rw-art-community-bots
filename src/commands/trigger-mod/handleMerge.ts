@@ -79,7 +79,6 @@ export async function handleMerge(
     fireAndForget(
         sendUpdate(
             `### Triggers merged\nTransferred subscribers from **${source.name}** to **${target.name}** and deleted **${source.name}**`,
-            interaction.guild!,
         ),
     );
 

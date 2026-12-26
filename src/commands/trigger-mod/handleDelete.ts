@@ -123,7 +123,6 @@ export async function handleDelete(
             fireAndForget(
                 sendUpdate(
                     `### Removed\n**${trigger.name}**\n${trigger.description}`,
-                    interaction.guild!,
                     'error',
                 ),
             );

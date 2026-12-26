@@ -45,7 +45,6 @@ export async function execute(member: GuildMember) {
         fireAndForget(
             sendUpdate(
                 `### Removed\n**${trigger.name}**\n${trigger.description}`,
-                member.guild,
                 'error',
             ),
         );

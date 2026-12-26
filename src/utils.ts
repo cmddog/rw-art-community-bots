@@ -133,7 +133,7 @@ export async function serverLog(
 }
 
 export function fireAndForget(promise: Promise<unknown>) {
-    promise.catch(logger.error);
+    promise.catch((error) => logger.error(error));
 }
 
 export async function verifyChannelSendPermission(

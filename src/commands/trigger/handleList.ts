@@ -14,10 +14,16 @@ import {
     buildContainer,
     buildTextDisplay,
     containerDisplay,
+    fireAndForget,
     reply,
 } from '../../utils.js';
 import { max } from 'drizzle-orm/sql/functions/aggregate';
 import { subscribeToTrigger } from './trigger.js';
+
+const DELETED_DESCRIPTION =
+    '*This trigger was deleted. Use the /trigger subscribe command if you want to recreate it*';
+const LAST_SUBSCRIBER_NOTE =
+    '*You are the last subscriber, please use /trigger unsubscribe if you want to unsubscribe from this trigger*';
 
 export async function handleList(
     interaction: ChatInputCommandInteraction,
@@ -25,8 +31,8 @@ export async function handleList(
     const PAGE_SIZE = 5;
     const mine = interaction.options.getBoolean('mine');
 
-    const subscribers = count().as('subscribers');
-    const all = db
+    const subscribers = count(triggerSubscribers.userId).as('subscribers');
+    const statement = db
         .select({
             name: triggers.name,
             description: triggers.description,
@@ -36,14 +42,42 @@ export async function handleList(
             ).mapWith(Boolean),
         })
         .from(triggers)
-        .innerJoin(
+        .leftJoin(
             triggerSubscribers,
             eq(triggerSubscribers.triggerName, triggers.name),
         )
         .groupBy(triggers.name)
-        .orderBy(desc(subscribers), asc(triggers.name))
-        .all();
-    let filtered = mine ? all.filter((t) => t.isSubscribed) : all;
+        .orderBy(desc(subscribers), asc(triggers.name));
+
+    type ListItem = {
+        name: string;
+        description: string;
+        subscribers: number;
+        isSubscribed: boolean;
+        deleted: boolean;
+    };
+
+    const all: ListItem[] = statement
+        .all()
+        .map((t) => ({ ...t, deleted: false }));
+    const filtered = mine ? all.filter((t) => t.isSubscribed) : all;
+
+    const refresh = () => {
+        const current = new Map(statement.all().map((t) => [t.name, t]));
+        filtered.forEach((item) => {
+            const fresh = current.get(item.name);
+            if (!fresh) {
+                item.deleted = true;
+                item.subscribers = 0;
+                item.isSubscribed = false;
+                return;
+            }
+            if (item.deleted) return;
+            item.description = fresh.description;
+            item.subscribers = fresh.subscribers;
+            item.isSubscribed = fresh.isSubscribed;
+        });
+    };
 
     if (filtered.length === 0)
         return reply(
@@ -59,7 +93,7 @@ export async function handleList(
     let page = 0;
 
     const buildContent = (p: number, disabled: boolean = false) => {
-        const page = filtered.slice(p * PAGE_SIZE, (p + 1) * PAGE_SIZE);
+        const pageItems = filtered.slice(p * PAGE_SIZE, (p + 1) * PAGE_SIZE);
         const components = [];
 
         if (mine) components.push(buildTextDisplay('## Your Triggers'));
@@ -72,7 +106,13 @@ export async function handleList(
                 ),
             );
 
-        page.forEach((t) => {
+        pageItems.forEach((t) => {
+            const isLastSubscriber = t.isSubscribed && t.subscribers <= 1;
+            const description = t.deleted
+                ? DELETED_DESCRIPTION
+                : isLastSubscriber
+                  ? `${t.description}\n${LAST_SUBSCRIBER_NOTE}`
+                  : t.description;
             components.push(
                 buildContainer().addSectionComponents(
                     new SectionBuilder()
@@ -80,7 +120,7 @@ export async function handleList(
                             ...(t.isSubscribed
                                 ? [buildTextDisplay('sᴜʙsᴄʀɪʙᴇᴅ')]
                                 : []),
-                            buildTextDisplay(`**${t.name}**\n${t.description}`),
+                            buildTextDisplay(`**${t.name}**\n${description}`),
                         )
                         .setButtonAccessory(
                             new ButtonBuilder()
@@ -93,7 +133,9 @@ export async function handleList(
                                 .setCustomId(
                                     `${t.isSubscribed ? 'un' : ''}subscribe:${t.name}`,
                                 )
-                                .setDisabled(disabled),
+                                .setDisabled(
+                                    disabled || t.deleted || isLastSubscriber,
+                                ),
                         ),
                 ),
             );
@@ -102,7 +144,7 @@ export async function handleList(
         if (pages > 1) {
             components.push(
                 buildTextDisplay(
-                    `*Showing ${page.length} of ${filtered.length} · Page ${p + 1} of ${pages}*`,
+                    `*Showing ${pageItems.length} of ${filtered.length} · Page ${p + 1} of ${pages}*`,
                 ),
             );
             components.push(
@@ -136,36 +178,52 @@ export async function handleList(
     });
 
     collector.on('collect', async (i) => {
+        refresh();
         const [action, name] = i.customId.split(':');
-        if (action === 'subscribe' && name) {
-            subscribeToTrigger(name, interaction.user.id);
-            const trigger = filtered.find((t) => t.name === name);
-            if (trigger) {
-                trigger.isSubscribed = true;
-                trigger.subscribers++;
+
+        if (action === 'prev') page--;
+        else if (action === 'next') page++;
+        else if (name) {
+            const item = filtered.find((t) => t.name === name);
+            if (item && !item.deleted) {
+                if (action === 'subscribe') {
+                    const exists = db.query.triggers
+                        .findFirst({
+                            where: eq(triggers.name, name),
+                        })
+                        .sync();
+                    if (exists) {
+                        subscribeToTrigger(name, interaction.user.id);
+                    }
+                } else if (action === 'unsubscribe') {
+                    if (item.isSubscribed && item.subscribers > 1) {
+                        db.delete(triggerSubscribers)
+                            .where(
+                                and(
+                                    eq(triggerSubscribers.triggerName, name),
+                                    eq(
+                                        triggerSubscribers.userId,
+                                        interaction.user.id,
+                                    ),
+                                ),
+                            )
+                            .run();
+                    }
+                }
             }
-        } else if (action === 'unsubscribe' && name) {
-            db.delete(triggerSubscribers)
-                .where(
-                    and(
-                        eq(triggerSubscribers.triggerName, name),
-                        eq(triggerSubscribers.userId, interaction.user.id),
-                    ),
-                )
-                .run();
-            const trigger = filtered.find((t) => t.name === name);
-            if (trigger) {
-                trigger.isSubscribed = false;
-                trigger.subscribers--;
-            }
-        } else if (action === 'prev') page--;
-        else page++;
-        console.log(`${action}:${name}`);
+        }
+
+        refresh();
         await i.update({ components: [...buildContent(page)] });
     });
 
-    collector.on('end', () =>
-        interaction.editReply({ components: [...buildContent(page, true)] }),
-    );
+    collector.on('end', () => {
+        refresh();
+        fireAndForget(
+            interaction.editReply({
+                components: [...buildContent(page, true)],
+            }),
+        );
+    });
     return;
 }
