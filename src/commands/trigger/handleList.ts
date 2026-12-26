@@ -20,8 +20,8 @@ import {
 import { max } from 'drizzle-orm/sql/functions/aggregate';
 import { subscribeToTrigger } from './trigger.js';
 
-const DELETED_NOTE =
-    '*\nThis trigger was deleted. Use the /trigger subscribe command if you want to recreate it*';
+const MISSING_NOTE =
+    '\n-# *This trigger was deleted or renamed. Use `/trigger list` again to get a fresh list or `/trigger subscribe` if it was deleted and you want to recreate it*';
 
 export async function handleList(
     interaction: ChatInputCommandInteraction,
@@ -52,10 +52,10 @@ export async function handleList(
         description: string;
         subscribers: number;
         isSubscribed: boolean;
-        deleted: boolean;
+        missing: boolean;
     };
 
-    const all: ListItem[] = query.all().map((t) => ({ ...t, deleted: false }));
+    const all: ListItem[] = query.all().map((t) => ({ ...t, missing: false }));
     const filtered = mine ? all.filter((t) => t.isSubscribed) : all;
 
     const refresh = () => {
@@ -63,12 +63,12 @@ export async function handleList(
         filtered.forEach((item) => {
             const fresh = current.get(item.name);
             if (!fresh) {
-                item.deleted = true;
+                item.missing = true;
                 item.subscribers = 0;
                 item.isSubscribed = false;
                 return;
             }
-            item.deleted = false;
+            item.missing = false;
             item.description = fresh.description;
             item.subscribers = fresh.subscribers;
             item.isSubscribed = fresh.isSubscribed;
@@ -104,8 +104,8 @@ export async function handleList(
 
         pageItems.forEach((t) => {
             const isLastSubscriber = t.isSubscribed && t.subscribers <= 1;
-            const description = t.deleted
-                ? t.description + DELETED_NOTE
+            const description = t.missing
+                ? t.description + MISSING_NOTE
                 : t.description;
             components.push(
                 buildContainer().addSectionComponents(
@@ -128,7 +128,7 @@ export async function handleList(
                                     `${t.isSubscribed ? 'un' : ''}subscribe:${t.name}`,
                                 )
                                 .setDisabled(
-                                    disabled || t.deleted || isLastSubscriber,
+                                    disabled || t.missing || isLastSubscriber,
                                 ),
                         ),
                 ),
@@ -179,7 +179,7 @@ export async function handleList(
         else if (action === 'next') page++;
         else if (name) {
             const item = filtered.find((t) => t.name === name);
-            if (item && !item.deleted) {
+            if (item && !item.missing) {
                 if (action === 'subscribe') {
                     const exists = db.query.triggers
                         .findFirst({
