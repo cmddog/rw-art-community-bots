@@ -86,7 +86,6 @@ export async function handleUnsubscribe(
         fireAndForget(
             sendUpdate(
                 `### Removed\n**${trigger.name}**\n${trigger.description}`,
-                interaction.guild!,
                 'error',
             ),
         );

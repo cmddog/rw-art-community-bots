@@ -73,7 +73,7 @@ export async function handleSubscribe(
             }),
         );
     } else if (exactMatch) {
-        if (await isSubscribed(exactMatch.name, interaction.user.id)) {
+        if (isSubscribed(exactMatch.name, interaction.user.id)) {
             return reply(
                 interaction,
                 containerDisplay({
@@ -83,7 +83,7 @@ export async function handleSubscribe(
             );
         }
 
-        await subscribeToTrigger(exactMatch.name, interaction.user.id);
+        subscribeToTrigger(exactMatch.name, interaction.user.id);
         return reply(
             interaction,
             containerDisplay({
@@ -206,7 +206,7 @@ export async function handleSubscribe(
                     );
                 }
 
-                if (await isSubscribed(toUpdate.name, interaction.user.id)) {
+                if (isSubscribed(toUpdate.name, interaction.user.id)) {
                     return interaction.editReply(
                         containerDisplay({
                             text: `You are already subscribed to **${value}**`,
@@ -215,7 +215,7 @@ export async function handleSubscribe(
                     );
                 }
 
-                await subscribeToTrigger(toUpdate.name, interaction.user.id);
+                subscribeToTrigger(toUpdate.name, interaction.user.id);
                 return interaction.editReply(
                     containerDisplay({
                         text: `Successfully subscribed to **${value}**`,

@@ -1,17 +1,17 @@
 import {
     type AutocompleteInteraction,
     type ChatInputCommandInteraction,
-    type Guild,
     SeparatorBuilder,
     SlashCommandBuilder,
 } from 'discord.js';
 import { db } from '../../db/client.js';
-import { keyValue, triggers, triggerSubscribers } from '../../db/schema.js';
+import { triggers, triggerSubscribers } from '../../db/schema.js';
 import { and, eq, sql, type SQL } from 'drizzle-orm';
 import {
     buildContainer,
     buildTextDisplay,
     containerDisplay,
+    fetchKvChannelOrNull,
     fireAndForget,
     getOrCreatePseudonym,
     serverLog,
@@ -135,28 +135,19 @@ export async function insertTrigger(
     );
 
     fireAndForget(
-        sendUpdate(
-            `### Added\n**${name}**\n${description}`,
-            interaction.guild!,
-            'primary',
-        ),
+        sendUpdate(`### Added\n**${name}**\n${description}`, 'primary'),
     );
 }
 
-export async function subscribeToTrigger(
-    name: string,
-    userId: string,
-): Promise<void> {
-    db.insert(triggerSubscribers)
+export function subscribeToTrigger(name: string, userId: string) {
+    return db
+        .insert(triggerSubscribers)
         .values({ triggerName: name, userId })
         .onConflictDoNothing()
         .run();
 }
 
-export async function isSubscribed(
-    name: string,
-    userId: string,
-): Promise<boolean> {
+export function isSubscribed(name: string, userId: string): boolean {
     const row = db.query.triggerSubscribers
         .findFirst({
             where: and(
@@ -181,18 +172,9 @@ export function nameEquals(
 
 export async function sendUpdate(
     text: string,
-    guild: Guild,
     color?: AccentColor,
 ): Promise<void> {
-    const kv = db.query.keyValue
-        .findFirst({
-            where: eq(keyValue.key, 'triggerUpdateChannelId'),
-        })
-        .sync();
-
-    if (!kv) return;
-
-    const channel = await guild.channels.fetch(kv.value);
+    const channel = await fetchKvChannelOrNull('triggerUpdateChannelId');
     if (!channel?.isTextBased()) return;
 
     await channel.send(
