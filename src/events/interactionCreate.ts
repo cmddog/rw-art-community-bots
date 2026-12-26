@@ -47,10 +47,17 @@ export async function execute(interaction: Interaction) {
                     },
                     MessageFlags.Ephemeral,
                 );
-                if (interaction.replied || interaction.deferred) {
-                    await interaction.followUp(errorResponse);
-                } else {
-                    await interaction.reply(errorResponse);
+                try {
+                    if (interaction.replied || interaction.deferred) {
+                        await interaction.followUp(errorResponse);
+                    } else {
+                        await interaction.reply(errorResponse);
+                    }
+                } catch (replyError) {
+                    logger.error(
+                        'Failed to send error response for button interaction:',
+                        replyError,
+                    );
                 }
             }
             return;
@@ -78,10 +85,17 @@ export async function execute(interaction: Interaction) {
                 },
                 MessageFlags.Ephemeral,
             );
-            if (interaction.replied || interaction.deferred) {
-                await interaction.followUp(errorResponse);
-            } else {
-                await interaction.reply(errorResponse);
+            try {
+                if (interaction.replied || interaction.deferred) {
+                    await interaction.followUp(errorResponse);
+                } else {
+                    await interaction.reply(errorResponse);
+                }
+            } catch (replyError) {
+                logger.error(
+                    'Failed to send error response for command interaction:',
+                    replyError,
+                );
             }
         }
     } else if (interaction.isAutocomplete()) {
@@ -243,12 +257,12 @@ async function handleGiveawayButton(interaction: ButtonInteraction) {
                     );
                 }
             } else {
+                await deferReply(interaction);
                 db.insert(giveawayParticipants)
                     .values({ giveawayId: uuid, userId: interaction.user.id })
                     .run();
                 await updateEntryCount(uuid);
-                return reply(
-                    interaction,
+                return interaction.editReply(
                     containerDisplay({
                         text: 'You have successfully entered the giveaway! If you would like to retract your entry at any time, click the Enter button again',
                         color: 'primary',

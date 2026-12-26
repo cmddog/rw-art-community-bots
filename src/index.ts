@@ -106,10 +106,15 @@ for (const file of eventFiles) {
         if (!satisfied) continue;
     }
 
+    const listener = (...args: unknown[]) => {
+        Promise.resolve(event.execute(...args)).catch((error) => {
+            logger.error(`Unhandled error in event ${event.name}:`, error);
+        });
+    };
     if (event.once) {
-        client.once(event.name, (...args) => event.execute(...args));
+        client.once(event.name, listener);
     } else {
-        client.on(event.name, (...args) => event.execute(...args));
+        client.on(event.name, listener);
     }
     logger.info(`Loaded event ${event.name}`);
 }
