@@ -237,7 +237,11 @@ export async function giveawayAutocomplete(
         })
         .sync();
 
-    const own = matches.filter((g) => g.creatorId === userId);
+    const own = matches.filter(
+        (g) =>
+            g.creatorId === userId &&
+            (isMod ? true : g.status === 'pending' || g.status === 'ending'), // Non-mods should only see pending or ending giveaways. Completed can still be rerolled with UUID
+    );
     const others = matches.filter((g) => g.creatorId !== userId);
 
     return interaction.respond(
