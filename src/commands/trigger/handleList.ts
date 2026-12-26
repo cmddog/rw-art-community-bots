@@ -118,7 +118,9 @@ export async function handleList(
                         )
                         .setButtonAccessory(
                             new ButtonBuilder()
-                                .setLabel(`${t.subscribers}`)
+                                .setLabel(
+                                    `${t.subscribers < 5 ? '<5' : t.subscribers}`,
+                                )
                                 .setStyle(
                                     t.isSubscribed
                                         ? ButtonStyle.Secondary
