@@ -12,8 +12,7 @@ import {
 } from './utils.js';
 import { db } from './db/client.js';
 import { and, eq, inArray } from 'drizzle-orm';
-import { giveawayParticipants, giveaways, keyValue } from './db/schema.js';
-import { guild } from './discordClient.js';
+import { giveawayParticipants, giveaways } from './db/schema.js';
 import {
     type GuildTextBasedChannel,
     type Message,
@@ -88,24 +87,7 @@ async function runGiveawayAction(
 ) {
     const serverLogPrefix = `Attempted to run scheduled action for the giveaway "${giveaway.title}", `;
 
-    const kv = db.query.keyValue
-        .findFirst({ where: eq(keyValue.key, 'giveawayChannelId') })
-        .sync();
-
-    if (!kv) {
-        logger.error(errorPrefix + 'There is no giveaway channel set');
-        fireAndForget(
-            serverLog([
-                buildContainer({
-                    text: serverLogPrefix + 'but no giveaway channel is set.',
-                    color: 'error',
-                }),
-            ]),
-        );
-        return;
-    }
-
-    const channel = await guild.channels.fetch(kv.value);
+    const channel = await fetchKvChannelOrNull('giveawayChannelId');
 
     if (!channel || !channel.isTextBased()) {
         logger.error(
@@ -224,6 +206,7 @@ async function runGiveawayAction(
                 tx.update(giveawayParticipants)
                     .set({
                         won: true,
+                        wonPreviously: true,
                         claimed: true,
                     })
                     .where(eq(giveawayParticipants.giveawayId, giveaway.uuid))
@@ -304,7 +287,7 @@ async function runGiveawayAction(
                 .run();
 
             tx.update(giveawayParticipants)
-                .set({ won: true })
+                .set({ won: true, wonPreviously: true })
                 .where(
                     and(
                         eq(giveawayParticipants.giveawayId, giveaway.uuid),
@@ -353,17 +336,10 @@ async function runGiveawayAction(
             }
         }
 
-        const candidateIds = participants
-            .filter((p) => !p.won)
-            .map((p) => p.userId);
-        let oldWinnerIds = unclaimedWinners.map((w) => w.userId);
-
-        if (candidateIds.length < oldWinnerIds.length) {
-            shuffleArray(oldWinnerIds);
-            oldWinnerIds = oldWinnerIds.slice(0, candidateIds.length);
-        }
-        shuffleArray(candidateIds);
-        const newWinnerIds = candidateIds.slice(0, oldWinnerIds.length);
+        const { newWinnerIds, oldWinnerIds } = pickRerollWinners(
+            participants,
+            unclaimedWinners.map((w) => w.userId),
+        );
 
         logger.info(
             `[G] Auto-rerolling ${newWinnerIds.length} of ${giveaway.numberOfWinners} winner(s) of the giveaway ${giveaway.title} (${giveaway.uuid})...`,
@@ -406,6 +382,41 @@ export type RerollResult =
           reason: 'stale' | 'channel' | 'winners-message' | 'announcement';
           error?: unknown;
       };
+
+/**
+ * Picks new winners for a reroll. Participants who have never won are always
+ * preferred; participants who won before are only used once every participant
+ * has won at least once. If there are fewer non-winners than winners to reroll,
+ * only that many winners are rerolled (chosen at random).
+ */
+export function pickRerollWinners(
+    participants: (typeof giveawayParticipants.$inferSelect)[],
+    winnerIdsToReroll: string[],
+): { newWinnerIds: string[]; oldWinnerIds: string[] } {
+    const nonWinners = participants.filter((p) => !p.won);
+    const freshIds = nonWinners
+        .filter((p) => !p.wonPreviously)
+        .map((p) => p.userId);
+    const repeatIds = nonWinners
+        .filter((p) => p.wonPreviously)
+        .map((p) => p.userId);
+
+    shuffleArray(freshIds);
+    shuffleArray(repeatIds);
+
+    const newWinnerIds = [...freshIds, ...repeatIds].slice(
+        0,
+        winnerIdsToReroll.length,
+    );
+    let oldWinnerIds = [...winnerIdsToReroll];
+
+    if (newWinnerIds.length < oldWinnerIds.length) {
+        shuffleArray(oldWinnerIds);
+        oldWinnerIds = oldWinnerIds.slice(0, newWinnerIds.length);
+    }
+
+    return { newWinnerIds, oldWinnerIds };
+}
 
 /**
  * Shared reroll logic for the /giveaway reroll command and automatic rerolls.
@@ -460,7 +471,7 @@ export async function rerollGiveaway({
         }
 
         tx.update(giveawayParticipants)
-            .set({ won: true, claimed: false })
+            .set({ won: true, wonPreviously: true, claimed: false })
             .where(
                 and(
                     eq(giveawayParticipants.giveawayId, giveaway.uuid),

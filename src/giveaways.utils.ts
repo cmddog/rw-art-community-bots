@@ -144,7 +144,7 @@ export function giveawayContainer(data: GiveawayMessageData): ContainerBuilder {
                     .setCustomId(`giveaway:${data.uuid}:entries`)
                     .setStyle(ButtonStyle.Secondary)
                     .setLabel(`Entries: ${data.entries}`)
-                    .setDisabled(),
+                    .setDisabled(data.entries === 0),
             ),
         );
 
@@ -472,7 +472,7 @@ export function getRunningGiveaways(): string[] {
         .filter((g) => g.creatorId !== '404454550498574347') // temporarily filter out ostar
         .map(
             (g) =>
-                `- ${g.pingRoleId ? (g.alias ? `${g.alias} ` : `<@&${g.pingRoleId}> — `) : ''}[${g.title}](${g.announcementUrl})\n    - *(Ends <t:${Math.floor((g.endTime ?? 0) / 1000)}:R>) by <@${g.creatorId}>*`,
+                `- ${g.pingRoleId ? (g.alias ? `${g.alias} ` : `<@&${g.pingRoleId}> — `) : ''}**[${g.title}](${g.announcementUrl})**\n    - *Ends <t:${Math.floor((g.endTime ?? 0) / 1000)}:R>* | *Host: <@${g.creatorId}>*`,
         );
 }
 

@@ -120,6 +120,29 @@ async function handleGiveawayButton(interaction: ButtonInteraction) {
         case 'start': {
             return handleStart(interaction);
         }
+        case 'entries': {
+            const entries = db.query.giveawayParticipants
+                .findMany({
+                    columns: { userId: true },
+                    where: eq(giveawayParticipants.giveawayId, uuid),
+                })
+                .sync();
+            if (entries.length === 0) {
+                return reply(
+                    interaction,
+                    containerDisplay({ text: 'There are no entries' }),
+                );
+            }
+            return reply(interaction, {
+                ...containerDisplay({
+                    text: formatParticipantList(
+                        giveaway.title,
+                        entries.map((e) => e.userId),
+                    ),
+                }),
+                allowedMentions: { parse: [] },
+            });
+        }
         case 'enter': {
             if (giveaway.status !== 'active') {
                 return reply(
@@ -329,4 +352,23 @@ async function handleGiveawayButton(interaction: ButtonInteraction) {
                 containerDisplay({ text: 'Unknown action', color: 'error' }),
             );
     }
+}
+
+function formatParticipantList(title: string, userIds: string[]): string {
+    const header = `# Participants of ${title}`;
+    const lines = userIds.map((id) => `- <@${id}>`);
+    const full = [header, ...lines].join('\n');
+    if (full.length <= 4000) return full;
+
+    let shown = lines.length;
+    let shownLength = full.length;
+    while (shown > 0) {
+        shown--;
+        shownLength -= lines[shown]!.length + 1;
+        const suffix = `- and ${lines.length - shown} more`;
+        if (shownLength + 1 + suffix.length <= 4000) {
+            return [header, ...lines.slice(0, shown), suffix].join('\n');
+        }
+    }
+    return header;
 }

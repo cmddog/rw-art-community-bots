@@ -104,12 +104,17 @@ export const giveawayParticipants = sqliteTable(
             }),
         userId: text('user_id').notNull(),
         won: integer({ mode: 'boolean' }).default(false).notNull(),
+        wonPreviously: integer({ mode: 'boolean' }).default(false).notNull(),
         claimed: integer({ mode: 'boolean' }).default(false).notNull(),
     },
     (table) => [
         check(
             'cannot_claim_without_win',
             sql`${table.claimed} = false OR ${table.won} = true`,
+        ),
+        check(
+            'won_previously_must_be_true_if_won_is',
+            sql`${table.won} = false OR ${table.wonPreviously} = true`,
         ),
     ],
 );

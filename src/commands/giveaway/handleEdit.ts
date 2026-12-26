@@ -91,6 +91,19 @@ export async function handleEdit(
 
     let activeInteraction: RepliableInteraction = interaction;
 
+    if (/[\[\]:]/.test(input.title!)) {
+        return reply(
+            activeInteraction,
+            containerDisplay({
+                text:
+                    'The title of a giveaway may not include square brackets or colons.' +
+                    (input.description
+                        ? ` If you want to copy it, here is the description you entered:\n>${input.description}`
+                        : ''),
+            }),
+        );
+    }
+
     if (giveaway.creatorId !== interaction.user.id) {
         if (!isMod) {
             return reply(

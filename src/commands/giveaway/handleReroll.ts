@@ -6,14 +6,12 @@ import {
 import { db } from '../../db/client.js';
 import { eq } from 'drizzle-orm';
 import { giveawayParticipants, giveaways } from '../../db/schema.js';
-import {
-    containerDisplay,
-    reply,
-    showConfirmContainer,
-    shuffleArray,
-} from '../../utils.js';
+import { containerDisplay, reply, showConfirmContainer } from '../../utils.js';
 import { showModConfirmButtons } from '../../giveaways.utils.js';
-import { rerollGiveaway } from '../../giveawayActionHandler.js';
+import {
+    pickRerollWinners,
+    rerollGiveaway,
+} from '../../giveawayActionHandler.js';
 import { logger } from '../../logger.js';
 
 export async function handleReroll(
@@ -77,10 +75,11 @@ export async function handleReroll(
         where: eq(giveawayParticipants.giveawayId, uuid),
     });
     const participants = participantQuery.sync();
-    const participantIds = participants.map((p) => p.userId);
     const winners = participants.filter((p) => p.won);
     const winnerIds = winners.map((w) => w.userId);
-    const candidateIds = participantIds.filter((p) => !winnerIds.includes(p));
+    const candidateIds = participants
+        .filter((p) => !p.won)
+        .map((p) => p.userId);
 
     if (winnerIds.length === 0) {
         return reply(
@@ -92,11 +91,9 @@ export async function handleReroll(
         );
     }
 
-    // Copy so the shuffle below can't mutate winnerIds, which the staleness
-    // check inside the transaction still compares against
     let winnerIdsToReroll = [...winnerIds];
 
-    if (participants.length <= g.numberOfWinners) {
+    if (candidateIds.length === 0) {
         return reply(
             activeInteraction,
             containerDisplay({
@@ -152,20 +149,10 @@ export async function handleReroll(
         activeInteraction = confirmed;
     }
 
-    let newWinnerIds: string[];
-    let oldWinnerIds: string[];
-    if (candidateIds.length === winnerIdsToReroll.length) {
-        newWinnerIds = candidateIds;
-        oldWinnerIds = winnerIdsToReroll;
-    } else if (candidateIds.length < winnerIdsToReroll.length) {
-        shuffleArray(winnerIdsToReroll);
-        newWinnerIds = candidateIds;
-        oldWinnerIds = winnerIdsToReroll.slice(0, candidateIds.length);
-    } else {
-        shuffleArray(candidateIds);
-        newWinnerIds = candidateIds.slice(0, winnerIdsToReroll.length);
-        oldWinnerIds = winnerIdsToReroll;
-    }
+    const { newWinnerIds, oldWinnerIds } = pickRerollWinners(
+        participants,
+        winnerIdsToReroll,
+    );
     await activeInteraction.deferReply();
 
     logger.info(

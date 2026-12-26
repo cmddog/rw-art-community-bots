@@ -36,6 +36,13 @@
       "when": 1798035230732,
       "tag": "0004_giveaway-role-alias",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1798294036853,
+      "tag": "0005_won_previously",
+      "breakpoints": true
     }
   ]
 }

@@ -44,6 +44,19 @@ export async function handleCreate(
         activeInteraction = modalResult;
     }
 
+    if (/[\[\]:]/.test(input.title!)) {
+        return reply(
+            activeInteraction,
+            containerDisplay({
+                text:
+                    'The title of a giveaway may not include square brackets or colons.' +
+                    (input.description
+                        ? ` If you want to copy it, here is the description you entered:\n>${input.description}`
+                        : ''),
+            }),
+        );
+    }
+
     if (input.pingRoleId) {
         const roles = await getPingRoles();
         if (!roles.some((role) => role.id === input.pingRoleId)) {
