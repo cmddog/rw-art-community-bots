@@ -369,7 +369,7 @@ async function handleGiveawayButton(interaction: ButtonInteraction) {
 }
 
 function formatParticipantList(title: string, userIds: string[]): string {
-    const header = `# Participants of ${title}`;
+    const header = `## Participants of ${title}`;
     const lines = userIds.map((id) => `- <@${id}>`);
     const full = [header, ...lines].join('\n');
     if (full.length <= 4000) return full;
