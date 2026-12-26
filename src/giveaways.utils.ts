@@ -470,7 +470,11 @@ export function getRunningGiveaways(): string[] {
 
     const groups = [...Map.groupBy(running, (g) => g.pingRoleId)];
 
-    // giveaways without a ping role go first, so they don't look like part of another group
+    // order groups by the time until the first giveaway of the group ends
+    groups.sort(
+        ([_, a], [__, b]) => (a[0]?.endTime ?? 0) - (b[0]?.endTime ?? 0),
+    );
+    // but giveaways without a ping role go first, so they don't look like part of another group
     groups.sort(([a], [b]) => Number(a !== null) - Number(b !== null));
 
     return groups.flatMap(([roleId, list]) => {
